@@ -8,6 +8,7 @@
 - 新增 v1.1.0 S3 merged 镜像与 8266 镜像、SHA-256、发布说明。
 - 新增 GitHub Issue / PR 模板、`docs/OPEN_SOURCE_CHECKLIST.md`。
 - 新增 hero / OG 渲染图和可复现生成脚本 `tools/make_github_assets.py`；实拍清单见 `docs/PHOTOS.md`。
+- 新增 B 站实测视频链接和视频封面；主站烧录页 `https://pengxingyuan.top/flash/` 上线。
 - 明确项目边界：只做通信和被动射频观察，不含 deauth / beacon flood / 钓鱼 / 抓包 / BLE 攻击。
 
 ### 新增
