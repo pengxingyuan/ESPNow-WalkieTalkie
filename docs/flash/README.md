@@ -21,6 +21,12 @@ flash/
 https://<你的主站>/flash/
 ```
 
+当前已经启用 GitHub Pages（Source: `main` / `/docs`），可以直接访问：
+
+```
+https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/index.html
+```
+
 要求：
 
 - HTTPS（Web Serial 的安全上下文要求；`localhost` 也可以）

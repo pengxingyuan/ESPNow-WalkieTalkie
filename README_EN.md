@@ -64,6 +64,7 @@ Full pinout, power and audio details: [docs/HARDWARE.md](docs/HARDWARE.md).
 
 Open the flasher in **desktop Chrome or Edge**, connect the S3 over USB, click **CONNECT & INSTALL**:
 
+- Live flasher (GitHub Pages): **<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/index.html>**
 - In-repo page: [docs/flash/index.html](docs/flash/index.html)
 - After deploying to your site: `https://<your-domain>/flash/`
 - Deployment guide: [docs/FLASHING.md](docs/FLASHING.md)
