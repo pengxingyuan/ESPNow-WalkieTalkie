@@ -15,6 +15,14 @@
 
 > 上图是渲染图，不是实物照片。真实照片的拍摄清单见 [docs/PHOTOS.md](docs/PHOTOS.md)。
 
+## 实测视频
+
+[![ESP-NOW 对讲机第一版实测](docs/images/video-cover.jpg)](https://www.bilibili.com/video/BV1da1LzvEGJ/)
+
+B 站：**第一版测试**（21 分钟，双机、语音、网页、FIND 实测）
+
+<https://www.bilibili.com/video/BV1da1LzvEGJ/>
+
 ---
 
 ## 这是什么
@@ -63,9 +71,9 @@ BLE 攻击、Sub-GHz 干扰等攻击功能。这个项目的方向是：
 
 用 **Chrome / Edge 桌面版** 打开烧录页，USB 连上 S3，点 **CONNECT & INSTALL**：
 
-- 在线烧录（GitHub Pages）：**<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/index.html>**
+- 主站烧录页（推荐）：**<https://pengxingyuan.top/flash/>**
+- GitHub Pages 备份：**<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/>**
 - 仓库内页面：[docs/flash/index.html](docs/flash/index.html)
-- 部署到你自己的主站后：`https://<你的主站>/flash/`
 - 部署说明：[docs/FLASHING.md](docs/FLASHING.md)
 
 > Web Serial 需要 HTTPS 或 localhost；`file://` 直接打开通常没有串口权限。

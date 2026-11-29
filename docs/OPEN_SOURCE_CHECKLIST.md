@@ -7,9 +7,9 @@
 
 | 项目 | 说明 | 优先级 |
 |---|---|---|
-| **主站地址和上传方式** | 我需要在 `https://你的域名/flash/` 放烧录页；请给域名 + 是静态站/WordPress/宝塔/FTP 哪一种 | 必须 |
+| **主站地址和上传方式** | 已部署：`https://pengxingyuan.top/flash/`（Cloudflare Pages，`pengxingyuan-blog` 仓库） | 完成 |
 | **真实照片 3~6 张** | 按 [PHOTOS.md](PHOTOS.md) 拍：正面、背面、手持、场外测试、网页端 | 必须 |
-| **30~60 秒演示视频** | 开机 → 双机发现 → 文字 → 语音 → 手机网页；手机横屏 1080p | 必须 |
+| **演示视频** | 已有 B 站 21 分钟实测：`https://www.bilibili.com/video/BV1da1LzvEGJ/`；再剪 30~60 秒预告更好 | 已有 |
 | **硬件购买链接/价格** | 板子、8266、电池、外壳从哪买；没有链接就写“淘宝/立创”，不要编 | 加分 |
 | **项目一句话介绍** | 用来填 GitHub Description，例如“Open-source ESP-NOW handheld walkie-talkie with voice, text, mesh and a phone web bridge.” | 必须 |
 | **仓库 topics** | 建议：`esp32-s3` `esp-now` `walkie-talkie` `lvgl` `mesh-network` `espressif` `open-source-hardware` `ptt` | 必须 |
@@ -30,13 +30,14 @@
 
 ## 三、发布动作清单
 
-- [ ] 把源码和固件推到 `pengxingyuan/ESPNow-WalkieTalkie`
-- [ ] GitHub 仓库 Description 填一句话
-- [ ] Topics 填 8 个左右
-- [ ] 创建 `v1.1.0` Release，上传两个 bin 和 `RELEASE_NOTES.md`
-- [ ] 主站上传 `docs/flash/` 到 `/flash/`，测试 Chrome 烧录
+- [x] 把源码和固件推到 `pengxingyuan/ESPNow-WalkieTalkie`
+- [x] GitHub 仓库 Description 填一句话
+- [x] Topics 填 8 个左右
+- [x] 创建 `v1.1.0` Release，上传两个 bin 和 `RELEASE_NOTES.md`
+- [x] 主站上传 `docs/flash/` 到 `/flash/`，`https://pengxingyuan.top/flash/` 已可访问
 - [ ] README 顶部换成真实 hero 照片
-- [ ] 录 30~60 秒视频，传到 B站/YouTube，README 加链接
+- [x] 实测视频：`https://www.bilibili.com/video/BV1da1LzvEGJ/`
+- [ ] 再剪 30~60 秒预告，发 B站/YouTube
 - [ ] 发第一贴：B站专栏/视频、Hackaday.io、Reddit r/esp32、小红书
 - [ ] 找 3 个朋友各烧一块，收集“第一次烧录卡在哪”
 - [ ] 根据反馈修文档，再发 v1.1.1

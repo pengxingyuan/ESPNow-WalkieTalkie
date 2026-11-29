@@ -21,10 +21,16 @@ flash/
 https://<你的主站>/flash/
 ```
 
-当前已经启用 GitHub Pages（Source: `main` / `/docs`），可以直接访问：
+当前已经部署到主站：
 
 ```
-https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/index.html
+https://pengxingyuan.top/flash/
+```
+
+GitHub Pages 备份：
+
+```
+https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/
 ```
 
 要求：

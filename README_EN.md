@@ -15,6 +15,14 @@
 
 > The image above is a render, not a product photo. See [docs/PHOTOS.md](docs/PHOTOS.md) for the real-photo shot list.
 
+## Demo video
+
+[![ESP-NOW walkie-talkie first field test](docs/images/video-cover.jpg)](https://www.bilibili.com/video/BV1da1LzvEGJ/)
+
+Bilibili: **First field test** (21 minutes; two boards, voice, web bridge and FIND).
+
+<https://www.bilibili.com/video/BV1da1LzvEGJ/>
+
 ---
 
 ## What is it?
@@ -64,9 +72,9 @@ Full pinout, power and audio details: [docs/HARDWARE.md](docs/HARDWARE.md).
 
 Open the flasher in **desktop Chrome or Edge**, connect the S3 over USB, click **CONNECT & INSTALL**:
 
-- Live flasher (GitHub Pages): **<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/index.html>**
+- Main site flasher (recommended): **<https://pengxingyuan.top/flash/>**
+- GitHub Pages mirror: **<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/>**
 - In-repo page: [docs/flash/index.html](docs/flash/index.html)
-- After deploying to your site: `https://<your-domain>/flash/`
 - Deployment guide: [docs/FLASHING.md](docs/FLASHING.md)
 
 > Web Serial requires HTTPS or localhost. Opening the page via `file://` usually has no serial permission.

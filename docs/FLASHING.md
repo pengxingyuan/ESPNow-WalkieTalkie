@@ -15,9 +15,10 @@
 
 烧录页位置：
 
-- 在线（GitHub Pages）：**<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/index.html>**
+- 主站（推荐）：**<https://pengxingyuan.top/flash/>**
+- GitHub Pages 备份：**<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/>**
 - 仓库内：`docs/flash/index.html`
-- 部署后：`https://<你的主站>/flash/`
+- 主站部署目录：网站根目录的 `/flash/`
 
 > Web Serial 需要 **HTTPS**（或 `localhost`）。直接双击 `index.html` 用 `file://` 打开，浏览器通常不会给串口权限。
 
