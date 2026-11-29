@@ -43,4 +43,4 @@ Get-FileHash .\esp8266-web_chat-v1.1.0.bin -Algorithm SHA256
 
 ## 下一步
 
-见 [docs/ROADMAP.md](../docs/ROADMAP.md)：语音中继、信道切换、可选 PSK、模块化 UI、v2.0 硬件。
+见 [docs/ROADMAP.md](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/blob/main/docs/ROADMAP.md)：语音中继、信道切换、可选 PSK、模块化 UI、v2.0 硬件。
