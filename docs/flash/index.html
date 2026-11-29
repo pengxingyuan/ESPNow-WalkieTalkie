@@ -651,6 +651,17 @@ esptool.py --chip esp8266 --port COMx --baud 460800 \
     </div>
   </footer>
 
+  <script>
+    (function () {
+      var manual = document.getElementById('manual');
+      if (!manual) return;
+      function openManual() { manual.open = true; }
+      if (location.hash === '#manual') openManual();
+      document.querySelectorAll('a[href="#manual"]').forEach(function (link) {
+        link.addEventListener('click', openManual);
+      });
+    })();
+  </script>
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
 </body>
 </html>
