@@ -135,9 +135,11 @@ Get-FileHash .\walkie-talkie-esp32s3-v1.1.0-merged.bin -Algorithm SHA256
   firmware/
     walkie-talkie-esp32s3-v1.1.0-merged.bin
     esp8266-web_chat-v1.1.0.bin
+  hardware/
+    walkie-talkie-case.step
+    walkie-talkie-case.f3d
+    board-dimensions.png
 ```
-
-外壳 STEP / F3D 不在 `flash/` 里，页面直接链接 GitHub 的 `hardware/case/`，不需要上传到主站。
 
 要求：
 

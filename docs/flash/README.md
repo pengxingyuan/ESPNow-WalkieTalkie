@@ -11,9 +11,10 @@ flash/
   manifest.json   ESP Web Tools 清单
   assets/         屏幕图、外壳渲染图、hero 图
   firmware/       merged 镜像 + 8266 镜像
+  hardware/       外壳 STEP / F3D / 板子尺寸图
 ```
 
-外壳源文件在仓库的 [`hardware/case/`](../../hardware/case/)，页面直接链接到 GitHub 原文件。
+外壳源文件同时在仓库的 [`hardware/case/`](../../hardware/case/)，页面下载用 `flash/hardware/` 里的副本，避免依赖 GitHub Raw。
 
 ## 部署
 
