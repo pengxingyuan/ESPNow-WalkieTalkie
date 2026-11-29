@@ -12,11 +12,32 @@ sdkconfig.ci
 # Python
 __pycache__/
 *.pyc
+.venv/
+venv/
 
-# Firmware binaries (keep them out of git; attach to Releases instead)
+# Firmware binaries: build outputs are ignored; published images are kept
 *.bin
 *.elf
 *.map
+!release/*/*.bin
+!docs/flash/firmware/*.bin
+
+# Local vendor / reference trees (not part of this firmware)
+ESP开发/
+
+# Old local release staging
+ESPNow-WalkieTalkie-release/
+
+# Internal notes / third-party firmware analysis (not published)
+docs/BW16-Tools_V3.0_逆向分析.md
+docs/交付清单.md
+
+# Local reference image used to derive the pixel logo; not redistributed
+logo.png
+
+# Archives
+*.zip
+*.7z
 
 # OS junk
 Thumbs.db

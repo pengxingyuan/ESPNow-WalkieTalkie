@@ -24,9 +24,11 @@
 #include "freertos/queue.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include <time.h>
 
 #include "app_ui.h"
 #include "voice.h"
+#include "ble_time.h"
 
 static const char *TAG = "NET_LINK";
 
@@ -56,6 +58,14 @@ static const char *TAG = "NET_LINK";
 #define MSG_TEXT            2
 #define MSG_PTT             3
 #define MSG_VOICE           4
+#define MSG_DRAW            5
+#define MSG_FIND            6
+#define MSG_TIME            7
+#define MSG_TIME_REQ        8
+
+/* MSG_FIND payload sub-types */
+#define FIND_PING           0x01
+#define FIND_PONG           0x02
 
 /* ---------------- frame header (packed) ---------------- */
 typedef struct __attribute__((packed)) {
@@ -96,6 +106,7 @@ static peer_slot_t s_peers[MAX_PEERS];
 static int s_peer_num;
 static ui_peer_t s_last_ui_peers[MAX_PEERS];
 static int s_last_ui_count;
+static int64_t s_last_rssi_ui_ms;
 
 static const uint8_t BCAST_MAC[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
@@ -237,7 +248,8 @@ static esp_err_t send_frame(uint8_t type, const void *payload, uint16_t len)
     hdr->ver = FRAME_VER;
     hdr->type = type;
     hdr->flags = 0;
-    if (type == MSG_HELLO || type == MSG_TEXT) {
+    if (type == MSG_HELLO || type == MSG_TEXT || type == MSG_DRAW ||
+        type == MSG_TIME || type == MSG_TIME_REQ) {
         hdr->flags = (uint8_t)(RELAY_MAX_HOPS << FLAG_TTL_SHIFT);
     }
     hdr->seq = ++s_seq;
@@ -285,6 +297,27 @@ esp_err_t net_link_send_voice(const uint8_t *payload, uint16_t len)
     return send_frame(MSG_VOICE, payload, len);
 }
 
+esp_err_t net_link_send_draw(const uint8_t *payload, uint16_t len)
+{
+    return send_frame(MSG_DRAW, payload, len);
+}
+
+void net_link_send_time(uint32_t epoch)
+{
+    send_frame(MSG_TIME, &epoch, sizeof(epoch));
+}
+
+void net_link_send_time_request(void)
+{
+    send_frame(MSG_TIME_REQ, NULL, 0);
+}
+
+void net_link_find_ping(void)
+{
+    uint8_t ping = FIND_PING;
+    send_frame(MSG_FIND, &ping, 1);
+}
+
 /* ---------------- RX ---------------- */
 static void on_recv(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
@@ -298,7 +331,7 @@ static void on_recv(const esp_now_recv_info_t *info, const uint8_t *data, int le
         ESP_LOGW(TAG, "rx unknown frame len=%d magic=0x%04X", len, magic);
         return;
     }
-    if (hdr->type != MSG_VOICE) {
+    if (hdr->type != MSG_VOICE && hdr->type != MSG_DRAW && hdr->type != MSG_FIND) {
         ESP_LOGI(TAG, "rx frame type=%u len=%d ttl=%u from %02X:%02X:%02X:%02X:%02X:%02X",
                  hdr->type, len, (unsigned)((hdr->flags & FLAG_TTL_MASK) >> FLAG_TTL_SHIFT),
                  hdr->src[0], hdr->src[1], hdr->src[2],
@@ -415,6 +448,14 @@ static void sync_peers_ui(void)
         n++;
     }
 
+    int64_t now_ms = esp_timer_get_time() / 1000;
+    if (now_ms - s_last_rssi_ui_ms >= 500) {
+        s_last_rssi_ui_ms = now_ms;
+        for (int i = 0; i < n; i++) {
+            ui_app_update_rssi(ui[i].name, ui[i].rssi);
+        }
+    }
+
     if (n != s_last_ui_count) {
         char logbuf[128];
         int off = 0;
@@ -450,10 +491,12 @@ static const char *peer_name_of(const uint8_t *mac)
 static void process_rx_item(rx_item_t *item)
 {
     uint8_t ttl = (uint8_t)((item->flags & FLAG_TTL_MASK) >> FLAG_TTL_SHIFT);
-    bool relayable = (item->type == MSG_HELLO || item->type == MSG_TEXT);
+    bool relayable = (item->type == MSG_HELLO || item->type == MSG_TEXT ||
+                      item->type == MSG_DRAW || item->type == MSG_TIME ||
+                      item->type == MSG_TIME_REQ);
 
-    /* voice is real-time: never dedup or relay it */
-    if (item->type != MSG_VOICE) {
+    /* voice / drawing / find are real-time: never dedup them */
+    if (item->type != MSG_VOICE && item->type != MSG_DRAW && item->type != MSG_FIND) {
         if (dedup_seen(item->mac, item->seq)) {
             ESP_LOGI(TAG, "dedup drop type=%u seq=%u from %02X:%02X",
                      item->type, item->seq, item->mac[4], item->mac[5]);
@@ -461,7 +504,8 @@ static void process_rx_item(rx_item_t *item)
         }
     }
 
-    if (ttl < RELAY_MAX_HOPS && item->type != MSG_VOICE) {
+    if (ttl < RELAY_MAX_HOPS && item->type != MSG_VOICE &&
+        item->type != MSG_DRAW && item->type != MSG_FIND) {
         ESP_LOGI(TAG, "rx relayed type=%u seq=%u hop=%u",
                  item->type, item->seq, (unsigned)(RELAY_MAX_HOPS - ttl));
     }
@@ -486,6 +530,35 @@ static void process_rx_item(rx_item_t *item)
 
     case MSG_VOICE:
         voice_rx_push((const uint8_t *)item->data, item->len);
+        break;
+
+    case MSG_DRAW:
+        ui_app_draw_packet((const uint8_t *)item->data, item->len);
+        break;
+
+    case MSG_FIND:
+        if (item->len >= 1 && (uint8_t)item->data[0] == FIND_PING) {
+            uint8_t pong = FIND_PONG;
+            send_frame(MSG_FIND, &pong, 1);
+        } else if (item->len >= 1 && (uint8_t)item->data[0] == FIND_PONG) {
+            peer_update(item->mac, NULL, item->rssi);
+            ui_app_update_rssi(peer_name_of(item->mac), item->rssi);
+        }
+        break;
+
+    case MSG_TIME:
+        if (item->len >= sizeof(uint32_t)) {
+            uint32_t epoch = 0;
+            memcpy(&epoch, item->data, sizeof(epoch));
+            ble_time_apply_epoch(epoch);
+        }
+        break;
+
+    case MSG_TIME_REQ:
+        /* Any node with a valid clock answers with TIME. */
+        if (ble_time_time_valid()) {
+            net_link_send_time((uint32_t)time(NULL));
+        }
         break;
 
     default:
@@ -565,6 +638,9 @@ static void init_wifi(void)
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_ERROR_CHECK(esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE));
+    /* Max 20 dBm: helps long line-of-sight links; body blocking still needs
+     * antenna placement or a relay. */
+    esp_wifi_set_max_tx_power(80);
     /* ESP-NOW is latency sensitive: disable power save */
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 

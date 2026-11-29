@@ -1,0 +1,207 @@
+# ESP-NOW Walkie-Talkie
+
+[简体中文](README.md) · **English**
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
+[![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
+[![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-ffa500.svg)](CHANGELOG.md)
+
+![ESP-NOW Walkie-Talkie](docs/images/hero.png)
+
+> A handheld, off-grid walkie-talkie that boots straight into voice.
+>
+> Voice, text, drawing, device finding, clock sync and a phone web bridge — all over **ESP-NOW**.
+
+> The image above is a render, not a product photo. See [docs/PHOTOS.md](docs/PHOTOS.md) for the real-photo shot list.
+
+---
+
+## What is it?
+
+**A pocket-sized ESP32-S3 + ESP-NOW communication device.** No router, no cloud, no phone app required.
+Two S3 boards discover each other on the same channel; hold `HOLD TALK` to speak. Text and drawing
+can travel up to three mesh hops. An optional ESP8266 node opens a Wi-Fi page so a phone can chat,
+draw and sync time.
+
+It is **not** a clone of ESP32-DIV, and it contains **no** deauth, beacon flood, captive portal,
+handshake capture, BLE attack, Sub-GHz jammer or other offensive tooling.
+
+The goal is simple:
+
+> Build an open-source communication device that is **better to use** than a security multi-tool:
+> faster boot, more reliable voice, simpler networking, one-click web flashing, open hardware and docs.
+
+## Features
+
+| Module | What it does |
+|---|---|
+| **PTT voice** | Hold to talk; 16 kHz IMA ADPCM, 20 ms frames; every packet carries ADPCM state and is sent twice, so packet loss no longer turns the whole stream into robot noise; RX wakes the screen |
+| **Text chat** | S3 chat bubbles with sender names; ESP8266 web page sends/receives the same messages |
+| **Multi-hop mesh** | HELLO / TEXT / DRAW / TIME relay up to 3 hops; TTL + dedup + rate limit; no central node |
+| **Phone web bridge** | ESP8266 opens `ESP-NOW-CHAT`; captive portal pops the chat page; phone can chat, draw, rename |
+| **Shared canvas** | Phone and S3 can draw; red/green/blue; normalized coordinates over ESP-NOW |
+| **FIND** | RSSI bars, `~X m` estimate and beeper rate; distance only, no direction/map |
+| **Clock** | Manual `SET`, or BLE `T<epoch>`; one synced S3 broadcasts TIME / answers TIME_REQ |
+| **RF SCAN** | Passive 2.4 GHz AP scan, channel 1–13 occupancy, RSSI ranking, Deauth/Beacon **detection only**; never transmits attack frames |
+| **Standby / RGB** | 60 s idle → screen off; tap or incoming voice wakes; WS2812B breathing LED on the back |
+| **Boot animation** | Full-screen 240×320 pixel-art logo, fade + zoom + orange progress line, live node name |
+
+## Hardware
+
+| Part | Notes |
+|---|---|
+| **ESP32-S3 handheld** | ES3C28P / ES3N28P 2.8" board: 16 MB flash, 8 MB PSRAM, ILI9341 240×320, FT6x36 touch, ES8311 codec + PA + mic |
+| **ESP8266 ×1–2 (optional)** | Wemos D1 mini, 4 MB; USB powered; web chat / drawing / time relay |
+| **Battery (optional)** | 3.7 V Li-ion with protection board + TP4054 charger, ~300 mA default |
+| **Case (optional)** | 3D printed; current UI already uses larger touch targets for a case |
+
+Full pinout, power and audio details: [docs/HARDWARE.md](docs/HARDWARE.md).
+
+## Quick start
+
+### A. One-click web flash (recommended)
+
+Open the flasher in **desktop Chrome or Edge**, connect the S3 over USB, click **CONNECT & INSTALL**:
+
+- In-repo page: [docs/flash/index.html](docs/flash/index.html)
+- After deploying to your site: `https://<your-domain>/flash/`
+- Deployment guide: [docs/FLASHING.md](docs/FLASHING.md)
+
+> Web Serial requires HTTPS or localhost. Opening the page via `file://` usually has no serial permission.
+
+### B. Download a prebuilt image
+
+| File | Target | Size | Offset |
+|---|---|---|---|
+| [walkie-talkie-esp32s3-v1.1.0-merged.bin](release/v1.1.0/walkie-talkie-esp32s3-v1.1.0-merged.bin) | ESP32-S3 (full image) | 1,652,128 B | `0x0` |
+| [esp8266-web_chat-v1.1.0.bin](release/v1.1.0/esp8266-web_chat-v1.1.0.bin) | ESP8266 Wemos D1 mini | 330,160 B | `0x0` |
+
+```bash
+esptool.py --chip esp32s3 --port COMx --baud 460800 \
+  write_flash 0x0 walkie-talkie-esp32s3-v1.1.0-merged.bin
+
+esptool.py --chip esp8266 --port COMx --baud 460800 \
+  write_flash 0x0 esp8266-web_chat-v1.1.0.bin
+```
+
+Checksums, troubleshooting and deployment: [docs/FLASHING.md](docs/FLASHING.md).
+
+### C. Build from source
+
+**ESP32-S3**: ESP-IDF 5.5.x (5.5.4 tested), ASCII-only path.
+
+```bash
+cd firmware/esp32s3
+idf.py build
+idf.py -p COMx flash
+```
+
+**ESP8266**: arduino-cli + ESP8266 core 3.1.1.
+
+```bash
+arduino-cli compile --fqbn esp8266:esp8266:d1_mini firmware/esp8266/web_chat
+arduino-cli upload -p COMx --fqbn esp8266:esp8266:d1_mini firmware/esp8266/web_chat
+```
+
+## How to use
+
+1. Power on two S3 boards and wait for the boot animation.
+2. Confirm `CH 6` at the top and that the other node appears under `NODES`.
+3. Hold `HOLD TALK` to speak; release to stop. The receiver shows `RX`.
+4. `TEXT` to type, `DRAW` for the canvas, `FIND` to locate, `SETTINGS → CLOCK` to set time.
+5. Phone: join `ESP-NOW-CHAT` / `12345678`, open `http://192.168.4.1`.
+
+Beginner guide, theory and troubleshooting: [docs/用户手册.md](docs/用户手册.md) (Chinese, with a standalone HTML version).
+
+## Architecture
+
+```
+        ESP-NOW  /  2.4 GHz  /  channel 6  /  broadcast
+ ┌──────────────┐      ┌──────────────┐      ┌──────────────┐
+ │ ESP32-S3     │◄────►│ ESP8266      │◄────►│ ESP8266      │
+ │ NODE-xxxx    │      │ WEB-xxxx     │      │ WEB-xxxx     │
+ │ voice + UI   │      │ web chat     │      │ web chat     │
+ └──────────────┘      └──────────────┘      └──────────────┘
+```
+
+- Frame: magic `0xE5A5` + version 1 + type + flags/TTL + seq + src MAC + len + payload + CRC16
+- Types: `HELLO`, `TEXT`, `PTT`, `VOICE`, `DRAW`, `FIND`, `TIME`, `TIME_REQ`
+- Voice: S3 ↔ S3, currently **single-hop**; ESP8266 has no audio path
+- Relay: HELLO / TEXT / DRAW / TIME, up to 3 hops
+- Security: broadcast, unencrypted; anyone on the channel can receive. Do not send secrets.
+
+Protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md) · Mesh: [docs/MESH.md](docs/MESH.md).
+
+## Documentation
+
+| Doc | Contents |
+|---|---|
+| [docs/用户手册.md](docs/用户手册.md) | Chinese beginner guide: operation, theory, code map, troubleshooting, AI prompts |
+| [docs/FLASHING.md](docs/FLASHING.md) | Web flash / CLI / source build / site deployment |
+| [docs/PROTOCOL.md](docs/PROTOCOL.md) | Frame format, flags/TTL, message types, voice codec |
+| [docs/MESH.md](docs/MESH.md) | Relaying, dedup, rate limiting |
+| [docs/HARDWARE.md](docs/HARDWARE.md) | Board, pins, audio, power |
+| [docs/PHOTOS.md](docs/PHOTOS.md) | Real-photo / video shot list |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | v1.2 / v2.0 plan |
+| [docs/OPEN_SOURCE_CHECKLIST.md](docs/OPEN_SOURCE_CHECKLIST.md) | What is still needed before launch (site, photos, video) |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+
+## Roadmap
+
+- **v1.1.x (current)**: open-source packaging, bilingual docs, web flasher, release artifacts, real photos
+- **v1.2**: voice relay via a third S3, packet-loss concealment, channel selection, optional PSK, OTA
+- **v1.3**: modular main menu, passive BLE scan, Wi-Fi spectrum history, SD logging, Chinese UI
+- **v2.0**: custom PCB + 3D case + external antenna + better mic/PA; optional LoRa text link
+- **Community**: issue templates, contribution guide, monthly releases, demo video, Hackaday / Bilibili / Reddit
+
+> “Better than ESP32-DIV” means better communication UX, reliability, reproducibility and open ecosystem —
+> not adding attack modules.
+
+## Known limitations
+
+- Voice is **single-hop** and S3-only; ESP8266 does not relay voice
+- Canvas is not persisted; reboot/refresh clears it
+- FIND is RSSI-only: no direction, no map
+- Fixed channel 6; ESP-NOW broadcast is unencrypted
+- No physical PTT key yet; touch PTT is usable but not ideal for long calls
+- Battery life is an estimate and varies with cell, brightness and usage
+- UI is English-only for now; Chinese needs an extra font asset
+
+## Safety and scope
+
+This project is for **communication** and **passive RF observation**:
+
+- ✅ 2.4 GHz AP scan, channel occupancy, RSSI, management-frame statistics
+- ✅ Passive detection/alert for Deauth / Beacon activity
+- ❌ No deauth / disassoc transmission
+- ❌ No beacon flood / evil twin / captive portal
+- ❌ No WPA handshake capture, PMKID or PCAP export
+- ❌ No BLE attacks, Sub-GHz jamming or Wi-Fi suppression
+
+If you want a wireless security testing tool, this repo is not it. If you want an open-source
+walkie-talkie that people can actually use outdoors, contributions are welcome.
+
+## Contributing
+
+Issues, PRs, hardware mods, translations and field-test videos are welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+For photos/videos, follow [docs/PHOTOS.md](docs/PHOTOS.md) and remove private information
+(Wi-Fi passwords, house numbers, license plates) before committing.
+
+## License
+
+Code is **MIT**; see [LICENSE](LICENSE).
+
+Third-party:
+
+- [LVGL](https://github.com/lvgl/lvgl) 8.4 — MIT
+- `lvgl_esp32_drivers` (Espressif / LVGL community) — MIT
+- ES8311 driver from Espressif BSP examples — Apache-2.0
+
+Full notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+**If this helps you, give it a star. If you want it to be better, open an issue.**

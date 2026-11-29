@@ -15,9 +15,11 @@
  */
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
+#include <DNSServer.h>
 #include <EEPROM.h>
 #include <espnow.h>
 #include <user_interface.h>
+
 
 /* ---------------- config ---------------- */
 #define AP_SSID        "ESP-NOW-CHAT"
@@ -28,6 +30,13 @@
 #define FRAME_VER      1
 #define MSG_HELLO      1
 #define MSG_TEXT       2
+#define MSG_DRAW       5
+#define MSG_FIND       6
+#define MSG_TIME       7
+#define MSG_TIME_REQ   8
+
+#define FIND_PING      0x01
+#define FIND_PONG      0x02
 
 #define NAME_LEN       24
 #define MSG_TEXT_LEN   96
@@ -44,6 +53,14 @@
 #define RELAY_JITTER_MAX_MS 25
 #define DEDUP_SIZE          32
 #define DEDUP_WINDOW_MS     30000
+
+/* drawing board sync */
+#define DRAW_FLAG_START     0x01
+#define DRAW_FLAG_END       0x02
+#define DRAW_FLAG_CLEAR     0x04
+#define DRAW_MAX_POINTS     80
+#define DRX_FRAMES          24
+#define DRX_MAX_BURST       8
 
 /* ---------------- frame ---------------- */
 struct __attribute__((packed)) FrameHdr {
@@ -101,6 +118,17 @@ static uint8_t relayNum = 0;
 static uint32_t relayWin = 0;
 static uint8_t relayWinCount = 0;
 
+/* ---------------- drawing board state ---------------- */
+struct DrawFrame {
+    uint32_t id;
+    uint8_t  len;
+    uint8_t  data[200];
+};
+
+static DrawFrame drx[DRX_FRAMES];
+static volatile uint16_t drxHead = 0, drxTail = 0, drxCount = 0;
+static volatile uint32_t drxTotal = 0;
+
 static char nodeName[NAME_LEN];
 static uint16_t txSeq = 0;
 static uint32_t rxCount = 0;
@@ -108,6 +136,7 @@ static uint32_t txCount = 0;
 static uint32_t lastHello = 0;
 
 static ESP8266WebServer server(80);
+static DNSServer dnsServer;
 
 /* ---------------- protocol helpers ---------------- */
 static uint16_t crc16_ccitt(const uint8_t *data, size_t len)
@@ -250,7 +279,8 @@ static void sendFrame(uint8_t type, const void *payload, uint16_t len)
     hdr->ver = FRAME_VER;
     hdr->type = type;
     hdr->flags = 0;
-    if (type == MSG_HELLO || type == MSG_TEXT) {
+    if (type == MSG_HELLO || type == MSG_TEXT || type == MSG_DRAW ||
+        type == MSG_TIME || type == MSG_TIME_REQ) {
         hdr->flags = (uint8_t)(RELAY_MAX_HOPS << FLAG_TTL_SHIFT);
     }
     hdr->seq = ++txSeq;
@@ -292,6 +322,133 @@ static void sendText(const char *text)
     pushMessage(true, text, nodeName);
 }
 
+/* ---------------- drawing board sync (phone <-> ESP-NOW) ---------------- */
+static const char B64TBL[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+static int b64_encode(const uint8_t *in, int len, char *out)
+{
+    int o = 0;
+    for (int i = 0; i < len; i += 3) {
+        int a = in[i];
+        int b = (i + 1 < len) ? in[i + 1] : 0;
+        int c = (i + 2 < len) ? in[i + 2] : 0;
+        out[o++] = B64TBL[a >> 2];
+        out[o++] = B64TBL[((a & 3) << 4) | (b >> 4)];
+        out[o++] = (i + 1 < len) ? B64TBL[((b & 15) << 2) | (c >> 6)] : '=';
+        out[o++] = (i + 2 < len) ? B64TBL[c & 63] : '=';
+    }
+    out[o] = '\0';
+    return o;
+}
+
+static int b64_value(char c)
+{
+    if (c >= 'A' && c <= 'Z') return c - 'A';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+    if (c >= '0' && c <= '9') return c - '0' + 52;
+    if (c == '+') return 62;
+    if (c == '/') return 63;
+    return -1;
+}
+
+static int b64_decode(const char *in, uint8_t *out, int outMax)
+{
+    int o = 0, val = 0, bits = -8;
+    for (const char *q = in; *q; q++) {
+        int v = b64_value(*q);
+        if (v < 0) continue;
+        val = (val << 6) | v;
+        bits += 6;
+        if (bits >= 0) {
+            if (o < outMax) out[o++] = (uint8_t)((val >> bits) & 0xFF);
+            bits -= 8;
+        }
+    }
+    return o;
+}
+
+/* Payload: flags(1) color(1) count(1) + count * (x,y) normalized 0..255. */
+static void drawRxPush(const uint8_t *payload, uint16_t len)
+{
+    if (len > sizeof(drx[0].data)) len = sizeof(drx[0].data);
+
+    DrawFrame tmp;
+    tmp.id = ++drxTotal;
+    tmp.len = (uint8_t)len;
+    memcpy(tmp.data, payload, len);
+
+    noInterrupts();
+    if (drxCount == DRX_FRAMES) {
+        drxTail = (uint16_t)((drxTail + 1) % DRX_FRAMES);
+        drxCount--;
+    }
+    drx[drxHead] = tmp;
+    drxHead = (uint16_t)((drxHead + 1) % DRX_FRAMES);
+    drxCount++;
+    interrupts();
+}
+
+static void handleDrawGet(void)
+{
+    uint32_t since = 0;
+    if (server.hasArg("since")) {
+        since = (uint32_t)strtoul(server.arg("since").c_str(), NULL, 10);
+    }
+
+    uint16_t tail = drxTail;
+    uint16_t count = drxCount;
+    uint32_t nextId = since;
+    int avail = 0;
+
+    for (int i = 0; i < count; i++) {
+        uint16_t idx = (uint16_t)((tail + i) % DRX_FRAMES);
+        if ((int32_t)(drx[idx].id - since) <= 0) continue;
+        nextId = drx[idx].id;
+        if (++avail >= DRX_MAX_BURST) break;
+    }
+
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server.send(200, "application/json", "");
+
+    char hdr[48];
+    int hl = snprintf(hdr, sizeof(hdr), "{\"next\":%lu,\"frames\":[", (unsigned long)nextId);
+    server.sendContent(hdr, (size_t)hl);
+
+    int emitted = 0;
+    for (int i = 0; i < count && emitted < DRX_MAX_BURST; i++) {
+        uint16_t idx = (uint16_t)((tail + i) % DRX_FRAMES);
+        if ((int32_t)(drx[idx].id - since) <= 0) continue;
+        char line[8 + 4 * 200 / 3 + 8];
+        int o = 0;
+        if (emitted > 0) line[o++] = ',';
+        line[o++] = '"';
+        o += b64_encode(drx[idx].data, drx[idx].len, line + o);
+        line[o++] = '"';
+        server.sendContent(line, (size_t)o);
+        emitted++;
+    }
+    server.sendContent("]}", 2);
+}
+
+/* POST /api/draw/send, body = base64 draw payload. */
+static void handleDrawSend(void)
+{
+    static uint8_t dec[200];
+    String body = server.hasArg("plain") ? server.arg("plain") : String();
+    if (body.length() == 0) {
+        server.send(400, "application/json", "{\"ok\":false}");
+        return;
+    }
+    int n = b64_decode(body.c_str(), dec, sizeof(dec));
+    if (n <= 0) {
+        server.send(400, "application/json", "{\"ok\":false}");
+        return;
+    }
+    drawRxPush(dec, (uint16_t)n);          /* echo for other local pages */
+    sendFrame(MSG_DRAW, dec, (uint16_t)n); /* broadcast to S3 / other 8266 */
+    server.send(200, "application/json", "{\"ok\":true}");
+}
+
 /* ---------------- ESP-NOW receive ---------------- */
 static void onSent(u8 *mac, u8 status)
 {
@@ -303,7 +460,6 @@ static void onSent(u8 *mac, u8 status)
 
 static void onRecv(u8 *mac, u8 *data, u8 len)
 {
-    Serial.printf("[RX] len=%d\n", (int)len);
     (void)mac;
     if (len < sizeof(FrameHdr) + 2) return;
     FrameHdr *hdr = (FrameHdr *)data;
@@ -320,6 +476,39 @@ static void onRecv(u8 *mac, u8 *data, u8 len)
     if (memcmp(hdr->src, selfMac, 6) == 0) return; /* our own frame */
 
     uint8_t ttl = (uint8_t)((hdr->flags & FLAG_TTL_MASK) >> FLAG_TTL_SHIFT);
+
+    /* FIND: reply to a ping so the S3 can sample our RSSI. No relay/log. */
+    if (hdr->type == MSG_FIND) {
+        if (payloadLen >= 1 && data[sizeof(FrameHdr)] == FIND_PING) {
+            uint8_t pong = FIND_PONG;
+            sendFrame(MSG_FIND, &pong, 1);
+        }
+        return;
+    }
+
+    /* Time sync: relay only (8266 has no clock display). */
+    if (hdr->type == MSG_TIME) {
+        if (dedupSeen(hdr->src, hdr->seq)) return;
+        if (ttl > 0) relayMaybe(data, len, ttl);
+        return;
+    }
+
+    /* Time query: relay so nearby S3 nodes can answer. */
+    if (hdr->type == MSG_TIME_REQ) {
+        if (dedupSeen(hdr->src, hdr->seq)) return;
+        if (ttl > 0) relayMaybe(data, len, ttl);
+        return;
+    }
+
+    /* Drawing is real-time and idempotent: never dedup or log it. */
+    if (hdr->type == MSG_DRAW) {
+        if (payloadLen > 0) drawRxPush(data + sizeof(FrameHdr), (uint16_t)payloadLen);
+        rxCount++;
+        if (ttl > 0) relayMaybe(data, len, ttl);
+        return;
+    }
+
+    Serial.printf("[RX] len=%d\n", (int)len);
 
     if (dedupSeen(hdr->src, hdr->seq)) {
         Serial.printf("[DEDUP] type=%u seq=%u\n", hdr->type, hdr->seq);
@@ -347,89 +536,7 @@ static void onRecv(u8 *mac, u8 *data, u8 len)
 }
 
 /* ---------------- web page ---------------- */
-static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ESP-NOW Web Chat</title>
-<style>
-:root{--bg:#000;--bar:#080808;--line:#242424;--fg:#f2f2f2;--mut:#8a8a8a;--grn:#39ff14;}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,"Segoe UI",Roboto,"Noto Sans SC",sans-serif;}
-header{position:sticky;top:0;background:var(--bar);border-bottom:1px solid var(--line);padding:10px 12px;display:flex;justify-content:space-between;align-items:center}
-header b{font-size:15px;letter-spacing:.5px}
-#st{color:var(--grn);font-size:12px}
-#log{padding:12px 10px 90px;display:flex;flex-direction:column;gap:8px}
-.m{max-width:82%;padding:8px 10px;border-radius:8px;word-break:break-word;white-space:pre-wrap}
-.in{align-self:flex-start;background:#141414;border:1px solid #2e2e2e}
-.from{display:block;font-size:11px;color:var(--grn);margin-bottom:2px;opacity:.85}
-.out{align-self:flex-end;background:var(--grn);color:#000}
-.sys{align-self:center;color:var(--mut);font-size:12px}
-footer{position:fixed;left:0;right:0;bottom:0;background:var(--bar);border-top:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap}
-footer input{flex:1;min-width:120px;background:#0d0d0d;border:1px solid var(--line);color:var(--fg);padding:10px;border-radius:6px;font-size:15px}
-footer button{background:#0d0d0d;border:1px solid var(--grn);color:var(--grn);border-radius:6px;padding:8px 12px;font-size:13px}
-footer button.prim{background:var(--grn);color:#000;border-color:var(--grn)}
-#hint{padding:4px 12px 0;color:var(--mut);font-size:11px}
-#namebox{display:flex;gap:6px;padding:6px 10px}
-#namebox input{flex:1;background:#0d0d0d;border:1px solid var(--line);color:var(--fg);padding:8px;border-radius:6px;font-size:13px}
-#namebox button{background:#0d0d0d;border:1px solid var(--grn);color:var(--grn);border-radius:6px;padding:6px 10px;font-size:12px}
-</style>
-</head>
-<body>
-<header><b id="nm">ESP-NOW WEB CHAT</b><span id="st">...</span></header>
-<div id="namebox"><input id="nmInp" placeholder="node name"><button onclick="setName()">SET NAME</button></div>
-<div id="hint">AP: ESP-NOW-CHAT / 12345678 · 本页与 ESP32 对讲机互通</div>
-<div id="log"></div>
-<footer>
-  <input id="inp" placeholder="输入文字…" onkeydown="if(event.key==='Enter')send()">
-  <button class="prim" onclick="send()">SEND</button>
-  <button onclick="quick('OK')">OK</button>
-  <button onclick="quick('HI')">HI</button>
-  <button onclick="quick('COMING')">COMING</button>
-</footer>
-<script>
-let last=0, first=true;
-const log=document.getElementById('log');
-function add(from, text, cls){
-  const d=document.createElement('div');
-  d.className='m '+cls;
-  if(cls==='in' && from && from!=='?'){
-    const f=document.createElement('span'); f.className='from'; f.textContent=from; d.appendChild(f);
-  }
-  d.appendChild(document.createTextNode(text));
-  log.appendChild(d);
-  window.scrollTo(0, document.body.scrollHeight);
-}
-async function poll(){
-  try{
-    const r=await fetch('/api/messages?since='+last);
-    const j=await r.json();
-    document.getElementById('st').textContent=j.status;
-    for(const m of j.msgs){ add(m[2], m[3], m[1]==='out'?'out':'in'); }
-    document.getElementById('nm').textContent = j.name;
-    const ni=document.getElementById('nmInp');
-    if(document.activeElement!==ni) ni.value = j.name;
-    last=j.next;
-  }catch(e){ document.getElementById('st').textContent='offline'; }
-  setTimeout(poll, 800);
-}
-async function send(){
-  const t=document.getElementById('inp').value.trim();
-  if(!t) return;
-  document.getElementById('inp').value='';
-  try{ await fetch('/api/send',{method:'POST',headers:{'Content-Type':'text/plain'},body:t}); }catch(e){}
-}
-function quick(t){ document.getElementById('inp').value=t; send(); }
-async function setName(){
-  const n=document.getElementById('nmInp').value.trim();
-  if(!n) return;
-  try{ await fetch('/api/name',{method:'POST',headers:{'Content-Type':'text/plain'},body:n}); }catch(e){}
-}
-poll();
-</script>
-</body>
-</html>)HTML";
+#include "page.h"
 
 static String jsonEscape(const String &s)
 {
@@ -456,7 +563,8 @@ static String statusText()
 
 static void handleRoot()
 {
-    server.send_P(200, "text/html", PAGE);
+    server.sendHeader("Cache-Control", "no-store");
+    server.send_P(200, "text/html; charset=utf-8", PAGE);
 }
 
 static void handleStatus()
@@ -535,6 +643,15 @@ static void handleName()
     }
 }
 
+/* Captive portal: unknown host/path (iOS/Android connectivity probe) -> main page. */
+static void handleNotFound(void)
+{
+    String loc = String("http://") + WiFi.softAPIP().toString() + "/";
+    server.sendHeader("Location", loc, true);
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(302, "text/plain", "");
+}
+
 /* ---------------- setup / loop ---------------- */
 void setup()
 {
@@ -567,6 +684,7 @@ void setup()
 
     /* AP on the same channel as the ESP32 walkie-talkies */
     WiFi.mode(WIFI_AP_STA);
+    WiFi.setOutputPower(20.5);
     WiFi.softAP(AP_SSID, AP_PASS, ESPNOW_CHANNEL);
     if (!wifi_set_channel(ESPNOW_CHANNEL)) {
         Serial.println("[WiFi] wifi_set_channel failed");
@@ -595,8 +713,20 @@ void setup()
     server.on("/api/send", HTTP_POST, handleSend);
     server.on("/api/send", HTTP_GET, handleSend);
     server.on("/api/name", handleName);
+    server.on("/api/draw", HTTP_GET, handleDrawGet);
+    server.on("/api/draw/send", HTTP_POST, handleDrawSend);
+    server.on("/api/draw/send", HTTP_GET, handleDrawSend);
+    server.onNotFound(handleNotFound);
+    server.keepAlive(true);
     server.begin();
-    Serial.println("web server started: http://192.168.4.1");
+    Serial.printf("web server started: http://192.168.4.1 (heap=%u)\n",
+                  (unsigned)ESP.getFreeHeap());
+
+    /* Captive portal: resolve every DNS name to this AP, then 302 unknown
+     * HTTP requests to the chat page. iOS/Android will show their "Log in"
+     * sheet automatically after joining the AP. */
+    dnsServer.start(53, "*", WiFi.softAPIP());
+    Serial.println("captive portal DNS started");
 
     pushMessage(false, "SYSTEM: web chat ready", "SYSTEM");
     sendHello();
@@ -606,6 +736,7 @@ void setup()
 void loop()
 {
     server.handleClient();
+    dnsServer.processNextRequest();
     relayProcess();
 
     uint32_t now = millis();
@@ -617,9 +748,10 @@ void loop()
     static uint32_t lastStat = 0;
     if (now - lastStat > 5000) {
         lastStat = now;
-        Serial.printf("[STAT] ch=%d rx=%lu tx=%lu peers=%d\n",
+        Serial.printf("[STAT] ch=%d rx=%lu tx=%lu peers=%d heap=%u\n",
                       WiFi.channel(), (unsigned long)rxCount,
-                      (unsigned long)txCount, (int)peerCount);
+                      (unsigned long)txCount, (int)peerCount,
+                      (unsigned)ESP.getFreeHeap());
     }
 
     /* drop peers that stopped sending heartbeats */

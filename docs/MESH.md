@@ -1,7 +1,7 @@
 # 多跳中继（Mesh）
 
-三块板（1×ESP32-S3 + 2×ESP8266）均为**平级节点**，无中心、无主从。
-每个节点都会转发 HELLO 和文字消息，用于扩展覆盖范围。
+三块板（1×ESP32-S3 + 2×ESP8266，或 2×ESP32-S3 + 1×ESP8266）均为**平级节点**，无中心、无主从。
+每个节点都会转发 HELLO、文字、画板和时间消息，用于扩展覆盖范围。
 
 ## 帧 flags 扩展
 
@@ -16,7 +16,7 @@ magic(2) ver(1) type(1) flags(1) seq(2) src(6) dst(6) len(2) payload(len) crc16(
 | bit2-5 | TTL（剩余可转发跳数 0~15） |
 | bit6-7 | 保留 |
 
-- HELLO / TEXT 发送时 `TTL = RELAY_MAX_HOPS (3)`
+- HELLO / TEXT / DRAW / TIME / TIME_REQ 发送时 `TTL = RELAY_MAX_HOPS (3)`
 - VOICE / PTT 的 TTL = 0，**不参与中继**（语音保持单跳、低延迟）
 - 转发时只改 flags（TTL-1），重算 CRC，src 保持原始发送者不变
 
@@ -26,7 +26,7 @@ magic(2) ver(1) type(1) flags(1) seq(2) src(6) dst(6) len(2) payload(len) crc16(
    - 命中 → 丢弃（不显示、不转发）
 2. `src == 本机` → 丢弃（防止自己转发的回环）
 3. 业务处理：HELLO 更新节点表、TEXT 显示（带发送者名字）
-4. 若类型为 HELLO/TEXT 且 TTL > 0：
+4. 若类型为 HELLO/TEXT/DRAW/TIME/TIME_REQ 且 TTL > 0：
    - 令牌桶限速 20 帧/秒
    - 入转发队列，随机延迟 5~25ms 后广播（降低碰撞）
    - 转发 TTL = TTL-1
@@ -49,7 +49,7 @@ magic(2) ver(1) type(1) flags(1) seq(2) src(6) dst(6) len(2) payload(len) crc16(
 
 ## 已知限制
 
-- 只中继 HELLO 与 TEXT；语音 PTT 仍为单跳
+- 只中继 HELLO / TEXT / DRAW / TIME / TIME_REQ；语音 PTT 仍为单跳
 - 中继来的 HELLO 在 NODES 页显示的 RSSI 是“到中继节点”的信号，不是端到端信号
 - 旧固件节点仍能显示中继消息，但自身不转发、不去重
 - 所有节点固定信道 6，广播通信，无加密

@@ -1,0 +1,65 @@
+name: Bug report / 问题报告
+description: Something does not work as expected. 固件、烧录、UI、语音、组网问题。
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有 Issue。不要在这里贴 Wi-Fi 密码、家庭地址或别人的聊天记录。
+        Please search existing issues first. Do not paste Wi-Fi passwords, addresses or private messages.
+
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target / 设备
+      options:
+        - ESP32-S3 firmware
+        - ESP8266 web node
+        - Web flasher page
+        - Docs / 文档
+        - Hardware / 硬件
+        - Other / 其他
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / 版本
+      description: e.g. v1.1.0, commit hash, or "built from main"
+      placeholder: v1.1.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / 现象
+      description: What did you do, what did you expect, what happened instead?
+      placeholder: |
+        1. Flash ...
+        2. Power on two boards ...
+        3. Hold TALK ...
+        Expected ..., got ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Serial log / 串口日志
+      description: Paste the relevant lines. Remove MACs if you care about privacy.
+      render: text
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Board / 板子
+      placeholder: ES3C28P 16MB / Wemos D1 mini 4MB
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Photos / videos / extra context
+      description: Drag images here. A short clip is often more useful than a paragraph.

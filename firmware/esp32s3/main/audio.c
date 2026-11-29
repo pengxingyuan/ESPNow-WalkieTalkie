@@ -111,6 +111,26 @@ void audio_play_beep(void)
     }
 }
 
+void audio_play_tone(uint16_t freq_hz, uint16_t ms)
+{
+    if (!s_inited || freq_hz == 0 || ms == 0) {
+        return;
+    }
+    int total = (SAMPLE_RATE * (int)ms) / 1000;
+    if (total > 200) total = 200; /* keep it short, never hog I2S */
+    size_t written = 0;
+    for (int done = 0; done < total; done += MAX_FRAMES) {
+        int n = (total - done > MAX_FRAMES) ? MAX_FRAMES : (total - done);
+        for (int i = 0; i < n; i++) {
+            float t = (float)(done + i) / SAMPLE_RATE;
+            int16_t v = (int16_t)(sinf(2.0f * (float)M_PI * (float)freq_hz * t) * 5000);
+            s_tmp[i * 2] = v;
+            s_tmp[i * 2 + 1] = v;
+        }
+        i2s_channel_write(s_tx, s_tmp, (size_t)n * 4, &written, 1000);
+    }
+}
+
 esp_err_t audio_read_mic(int16_t *mono, int frames)
 {
     if (!s_inited || frames <= 0 || frames > MAX_FRAMES) {

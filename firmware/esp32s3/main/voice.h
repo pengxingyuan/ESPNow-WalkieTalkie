@@ -6,6 +6,7 @@
 #define VOICE_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,6 +23,11 @@ void voice_ptt_stop(void);
 
 /** Feed a received MSG_VOICE payload (called from net_link_process) */
 void voice_rx_push(const uint8_t *data, uint16_t len);
+
+/** UI helpers: current TX/RX state and a 0..100 input level. */
+bool voice_is_tx_active(void);
+bool voice_is_rx_active(void);
+uint8_t voice_get_level(void);
 
 #ifdef __cplusplus
 }

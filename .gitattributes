@@ -11,5 +11,8 @@
 # Binary assets
 *.png  binary
 *.jpg  binary
+*.jpeg binary
+*.gif  binary
 *.pdf  binary
 *.ttf  binary
+*.bin  binary

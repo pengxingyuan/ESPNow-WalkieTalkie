@@ -1,0 +1,54 @@
+name: Feature request / 功能建议
+description: Suggest a communication, usability, docs or hardware improvement.
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这个项目只做**通信**和**被动射频观察**。deauth、beacon flood、钓鱼门户、
+        握手抓包、BLE 攻击、Sub-GHz 干扰等请求会被关闭。
+        This project is for communication and passive RF observation only.
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Scenario / 使用场景
+      description: Who needs this, where, and why? “加个 XX” is not enough.
+      placeholder: Two people hiking without cell coverage need ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal / 方案
+      description: What should it do? Any UI/API/protocol sketch?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 模块
+      options:
+        - Voice / 语音
+        - Mesh / 组网
+        - Text / 文字
+        - Web bridge / 网页
+        - UI / 界面
+        - Clock / 时钟
+        - RF scan / 射频扫描
+        - Hardware / 硬件
+        - Docs / 文档
+        - Other / 其他
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: boundary
+    attributes:
+      label: Scope check / 边界确认
+      options:
+        - label: This request does not add active attack / phishing / jamming capabilities.
+          required: true

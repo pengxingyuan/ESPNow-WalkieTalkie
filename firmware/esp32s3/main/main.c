@@ -1,4 +1,6 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -15,6 +17,10 @@
 #include "power.h"
 #include "audio.h"
 #include "voice.h"
+#include "led.h"
+#include "ble_time.h"
+#include "rf_monitor.h"
+#include "boot_anim.h"
 
 #include "driver/i2c.h"
 
@@ -125,13 +131,21 @@ void app_main(void)
     /* 构建对讲机界面 */
     ui_app_init();
     ui_app_set_callbacks(&s_ui_cbs);
+
+    /* Initialize the link first so the boot screen can show the local node name. */
+    net_link_init();
+    boot_anim_run(net_link_get_name());
+
     power_init();
+    led_init();
     if (audio_init() == ESP_OK) {
         voice_init();
     }
 
-    /* ESP-NOW 链路 */
-    net_link_init();
+    setenv("TZ", "CST-8", 1);
+    tzset();
+    ble_time_init();
+    rf_monitor_init();
     ui_app_set_name(net_link_get_name());
     char hello[48];
     snprintf(hello, sizeof(hello), "%s | CH 6", net_link_get_name());
@@ -143,6 +157,37 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(10));
         power_process();
         net_link_process(); /* 把收到的消息刷新到 LVGL（UI 线程） */
+
+        /* One BLE-synced S3 is the time master; it broadcasts an epoch that
+         * other S3 nodes apply and 8266 nodes relay. Re-broadcast every 15 s
+         * so a newly powered node catches up quickly. */
+        uint32_t sync_epoch;
+        if (ble_time_take_sync(&sync_epoch)) {
+            net_link_send_time(sync_epoch);
+        }
+        static uint32_t last_time_bcast;
+        uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000);
+        if (ble_time_is_synced() && now_ms - last_time_bcast >= 15000) {
+            last_time_bcast = now_ms;
+            net_link_send_time((uint32_t)time(NULL));
+        }
+
+        /* No clock yet: ask nearby nodes once at boot, then once a minute.
+         * Any S3 with a valid clock answers; this also works without BLE. */
+        static bool first_time_req = true;
+        static uint32_t last_time_req;
+        if (!ble_time_time_valid() &&
+            (first_time_req || now_ms - last_time_req >= 60000)) {
+            first_time_req = false;
+            last_time_req = now_ms;
+            net_link_send_time_request();
+        }
+
+        ui_app_set_voice_state(voice_is_tx_active(), voice_is_rx_active(),
+                               voice_get_level());
         lv_task_handler();
+        ui_app_process_idle();
+        ui_app_gesture_process();
+        led_process();
     }
 }

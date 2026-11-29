@@ -41,6 +41,8 @@ void ui_app_add_message(const char *text, bool outgoing);
 void ui_app_add_message_from(const char *sender, const char *text);
 void ui_app_add_system_message(const char *text);
 void ui_app_set_voice_level(uint8_t level);
+/** show TALK/RX indicator with a level bar (tx/rx false = hide) */
+void ui_app_set_voice_state(bool tx, bool rx, uint8_t level);
 void ui_app_set_name(const char *name);
 
 typedef struct {
@@ -49,6 +51,27 @@ typedef struct {
 } ui_peer_t;
 
 void ui_app_set_peers(const ui_peer_t *peers, int count);
+
+/** Open the FIND (RSSI locator) page for a peer name (NULL/"" = no target). */
+void ui_app_open_find(const char *name);
+
+/** Update a peer RSSI; only refreshes FIND if it is the current target. */
+void ui_app_update_rssi(const char *name, int8_t rssi);
+
+/** Reset the idle timer (touch/message/voice activity). */
+void ui_app_note_activity(void);
+
+/** Called from the main loop: auto-standby after 60 s of no activity. */
+void ui_app_process_idle(void);
+
+/** Switch from the boot animation to the main screen. */
+void ui_app_show_main(void);
+
+/** Called from the main loop: horizontal swipe-back gesture. */
+void ui_app_gesture_process(void);
+
+/** A drawing-board packet arrived from ESP-NOW (called from net_link_process). */
+void ui_app_draw_packet(const uint8_t *payload, uint16_t len);
 
 #ifdef __cplusplus
 }

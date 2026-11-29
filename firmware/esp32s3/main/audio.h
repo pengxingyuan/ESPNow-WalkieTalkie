@@ -25,6 +25,9 @@ esp_err_t audio_write_speaker(const int16_t *mono, int frames);
 /** Play a short 1 kHz confirmation beep */
 void audio_play_beep(void);
 
+/** Play a short tone (freq_hz, duration ms) for the FIND locator */
+void audio_play_tone(uint16_t freq_hz, uint16_t ms);
+
 /** Speaker volume 0..100 */
 void audio_set_volume(int percent);
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Flash / 烧录文档
+    url: https://github.com/pengxingyuan/ESPNow-WalkieTalkie/blob/main/docs/FLASHING.md
+    about: Web flasher, esptool, checksums and troubleshooting.
+  - name: Security report / 安全漏洞
+    url: https://github.com/pengxingyuan/ESPNow-WalkieTalkie/security
+    about: Please report vulnerabilities privately, not in a public issue.

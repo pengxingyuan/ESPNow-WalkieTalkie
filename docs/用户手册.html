@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP-NOW 对讲机 · 零基础用户手册</title>
+<style>
+:root{--bg:#070707;--card:#0b0b0b;--line:#1e1e1e;--fg:#e9e9e9;--dim:#9a9a9a;--green:#39ff14;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:16px/1.8 -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;}
+main{max-width:880px;margin:0 auto;padding:48px 22px 96px;}
+h1{font-size:34px;line-height:1.35;margin:0 0 10px;color:#fff;letter-spacing:.5px;}
+h1::after{content:"";display:block;width:72px;height:3px;background:var(--green);margin-top:16px;}
+h2{font-size:24px;margin:52px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line);
+  color:#fff;scroll-margin-top:24px;}
+h3{font-size:18px;margin:30px 0 10px;color:#d6ffcc;scroll-margin-top:24px;}
+h4{font-size:16px;margin:22px 0 8px;color:#c9c9c9;}
+p{margin:12px 0;}
+strong{color:#fff;}
+a{color:var(--green);text-decoration:none;}
+a:hover{text-decoration:underline;}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:14px;color:#a8ff8a;
+  background:#141414;border:1px solid #262626;border-radius:4px;padding:1px 5px;}
+pre{background:#0a0a0a;border:1px solid #1f1f1f;border-left:3px solid var(--green);
+  border-radius:6px;padding:14px 16px;overflow-x:auto;margin:16px 0;}
+pre code{background:none;border:0;padding:0;color:#d7d7d7;font-size:13.5px;line-height:1.65;}
+blockquote{margin:18px 0;padding:12px 18px;background:#0c120a;border-left:3px solid var(--green);
+  border-radius:0 6px 6px 0;color:#cfcfcf;}
+blockquote p{margin:4px 0;}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px;}
+th{background:#0d1a0a;color:var(--green);font-weight:600;text-align:left;padding:8px 10px;border:1px solid #232323;}
+td{padding:8px 10px;border:1px solid #1c1c1c;vertical-align:top;}
+tbody tr:nth-child(even){background:#0c0c0c;}
+ul,ol{margin:12px 0;padding-left:26px;}
+li{margin:5px 0;}
+hr{border:0;height:1px;background:var(--line);margin:44px 0;}
+img{display:block;max-width:100%;height:auto;margin:18px auto;border:1px solid #222;border-radius:8px;}
+.toc{background:var(--card);border:1px solid #232323;border-radius:10px;padding:18px 22px;margin:28px 0 8px;}
+.toc-title{color:var(--green);font-weight:700;letter-spacing:2px;margin-bottom:8px;}
+.toc ol{columns:2;column-gap:34px;list-style:none;padding-left:0;margin:0;font-size:14.5px;}
+.toc li{margin:4px 0;break-inside:avoid;}
+.toc .toc-l3{font-size:13px;color:var(--dim);padding-left:16px;}
+.toc a{color:#dcdcdc;}
+.toc a:hover{color:var(--green);}
+footer{max-width:880px;margin:0 auto;padding:20px 22px 60px;color:#666;font-size:13px;
+  border-top:1px solid var(--line);}
+.totop{position:fixed;right:18px;bottom:18px;background:#0d0d0d;border:1px solid var(--green);
+  color:var(--green);border-radius:50%;width:40px;height:40px;line-height:38px;text-align:center;
+  font-size:18px;opacity:.75;}
+.totop:hover{opacity:1;text-decoration:none;}
+@media (max-width:640px){
+  body{font-size:15px;}
+  h1{font-size:27px;} h2{font-size:21px;}
+  .toc ol{columns:1;}
+  main{padding:28px 16px 72px;}
+}
+@media print{
+  body{background:#fff;color:#111;font-size:12pt;}
+  main{max-width:none;padding:0;}
+  h2{border-color:#ccc;color:#000;} h3,h4{color:#000;}
+  a{color:#000;} code{color:#000;background:#f2f2f2;border-color:#ddd;}
+  pre{background:#f7f7f7;border-color:#ddd;} pre code{color:#111;}
+  blockquote{background:#f7f7f7;border-color:#999;color:#333;}
+  th{background:#eee;color:#000;} td,th{border-color:#ccc;}
+  tbody tr:nth-child(even){background:#fafafa;}
+  .toc{display:none;} .totop{display:none;}
+}
+</style>
+</head>
+<body id="top">
+<main>
+<h1 id="sec-1">ESP-NOW 对讲机 · 零基础用户手册</h1>
+<blockquote><p><strong>版本</strong> v1.0.0（2026-11-26）　<strong>硬件</strong> ESP32-S3 2.8&quot; 板 ×1 + ESP8266（Wemos D1 mini）×2 这份手册写给<strong>不懂代码</strong>的人：先把设备用起来，再弄懂它为什么能工作， 最后学会把手册交给&quot;网页版 AI&quot;，让它按你的节奏陪你学、帮你改。</p></blockquote>
+<nav class="toc"><div class="toc-title">目录</div><ol><li class="toc-l2"><a href="#sec-2">怎么读这份手册</a></li><li class="toc-l2"><a href="#sec-3">0. 一分钟认识它</a></li><li class="toc-l2"><a href="#sec-4">1. 硬件与连接</a></li><li class="toc-l2"><a href="#sec-5">2. ESP32-S3 手持机怎么用</a></li><li class="toc-l3"><a href="#sec-6">2.0 开机动画</a></li><li class="toc-l3"><a href="#sec-7">2.1 主界面</a></li><li class="toc-l3"><a href="#sec-8">2.2 发一条文字</a></li><li class="toc-l3"><a href="#sec-9">2.3 语音对讲（PTT）</a></li><li class="toc-l3"><a href="#sec-10">2.4 查看在线节点 / 改本机名字（NODES 页）</a></li><li class="toc-l3"><a href="#sec-11">2.4.1 找设备（FIND，靠信号强度）</a></li><li class="toc-l3"><a href="#sec-12">2.5 调音量和亮度（SETTINGS 页）</a></li><li class="toc-l3"><a href="#sec-13">2.5.1 软件待机 / 点屏唤醒（无实体按键）</a></li><li class="toc-l3"><a href="#sec-14">2.5.2 时钟 / 手动设置 / BLE 对时</a></li><li class="toc-l3"><a href="#sec-15">2.5.3 侧滑返回</a></li><li class="toc-l3"><a href="#sec-16">2.5.4 RF SCAN（2.4G 频谱 / 被动监测）</a></li><li class="toc-l3"><a href="#sec-17">2.6 哪些设置会保存？</a></li><li class="toc-l2"><a href="#sec-18">3. 手机网页端怎么用（ESP8266）</a></li><li class="toc-l3"><a href="#sec-19">3.1 连接步骤</a></li><li class="toc-l3"><a href="#sec-20">3.2 页面元素</a></li><li class="toc-l3"><a href="#sec-21">3.3 它是怎么&quot;收到&quot;消息的</a></li><li class="toc-l3"><a href="#sec-22">3.4 几个实际细节</a></li><li class="toc-l3"><a href="#sec-23">3.5 画板同步（手机 + S3）</a></li><li class="toc-l2"><a href="#sec-24">4. 烧录：把程序装进板子</a></li><li class="toc-l3"><a href="#sec-25">4.1 先装工具</a></li><li class="toc-l3"><a href="#sec-26">4.2 烧录 ESP32-S3</a></li><li class="toc-l3"><a href="#sec-27">4.3 烧录 ESP8266</a></li><li class="toc-l3"><a href="#sec-28">4.4 怎么确认真的成功了</a></li><li class="toc-l3"><a href="#sec-29">4.5 烧录失败对照表</a></li><li class="toc-l3"><a href="#sec-30">4.6 养成三个习惯</a></li><li class="toc-l2"><a href="#sec-31">5. 原理：它为什么能工作</a></li><li class="toc-l3"><a href="#sec-32">5.1 三个关键词：广播、信道、帧</a></li><li class="toc-l3"><a href="#sec-33">5.2 一条文字消息的旅程</a></li><li class="toc-l3"><a href="#sec-34">5.3 自动发现：HELLO 心跳</a></li><li class="toc-l3"><a href="#sec-35">5.4 Mesh：让消息&quot;接力&quot;跑得更远</a></li><li class="toc-l3"><a href="#sec-36">5.5 语音为什么能塞进小包</a></li><li class="toc-l3"><a href="#sec-37">5.6 程序内部：一个主循环 + 两个语音任务</a></li><li class="toc-l3"><a href="#sec-38">5.7 数据存在哪里</a></li><li class="toc-l2"><a href="#sec-39">6. 代码地图：想改东西时看这里</a></li><li class="toc-l3"><a href="#sec-40">6.1 文件职责</a></li><li class="toc-l3"><a href="#sec-41">6.2 最常改的 8 个参数</a></li><li class="toc-l3"><a href="#sec-42">6.3 想把界面改成中文？先看这一段</a></li><li class="toc-l3"><a href="#sec-43">6.4 想加功能，从哪下手</a></li><li class="toc-l3"><a href="#sec-44">6.5 最好别动的地方</a></li><li class="toc-l2"><a href="#sec-45">7. 日志与排错</a></li><li class="toc-l3"><a href="#sec-46">7.1 串口日志是什么</a></li><li class="toc-l3"><a href="#sec-47">7.2 正常开机日志长什么样</a></li><li class="toc-l3"><a href="#sec-48">7.3 日志关键字对照</a></li><li class="toc-l3"><a href="#sec-49">7.4 常见问题排查表</a></li><li class="toc-l2"><a href="#sec-50">8. 限制与安全</a></li><li class="toc-l2"><a href="#sec-51">9. 让网页版 AI 带你学（提示词库）</a></li><li class="toc-l3"><a href="#sec-52">9.1 准备工作（3 条）</a></li><li class="toc-l3"><a href="#sec-53">9.2 开场提示词（先发这段，再发手册）</a></li><li class="toc-l3"><a href="#sec-54">9.3 学原理（指定章节）</a></li><li class="toc-l3"><a href="#sec-55">9.4 读代码（一次一个文件）</a></li><li class="toc-l3"><a href="#sec-56">9.5 排障（带上现象和日志）</a></li><li class="toc-l3"><a href="#sec-57">9.6 改代码（最重要的模板）</a></li><li class="toc-l3"><a href="#sec-58">9.7 让它出题/复习</a></li><li class="toc-l3"><a href="#sec-59">9.8 让 AI 先写&quot;改动计划&quot;</a></li><li class="toc-l3"><a href="#sec-60">9.9 用 AI 时必须记住的 6 条</a></li><li class="toc-l2"><a href="#sec-61">附录 A 参数速查</a></li><li class="toc-l2"><a href="#sec-62">附录 B 协议速查</a></li><li class="toc-l2"><a href="#sec-63">附录 C 文件清单</a></li><li class="toc-l2"><a href="#sec-64">附录 D 版本与来源</a></li></ol></nav>
+<h2 id="sec-2">怎么读这份手册</h2>
+<table><thead><tr><th>你现在想做什么</th><th>读哪几章</th><th>大约用时</th></tr></thead><tbody><tr><td>只想把设备用起来</td><td>第 1、2、3 章</td><td>20 分钟</td></tr><tr><td>想知道&quot;为什么隔着空气能对讲&quot;</td><td>第 5 章</td><td>40 分钟</td></tr><tr><td>以后想改名字、改功能</td><td>第 6 章 + 第 9 章（提示词）</td><td>按需</td></tr><tr><td>出问题了</td><td>第 7 章（先看日志）</td><td>10 分钟</td></tr></tbody></table>
+<p>三点说明：</p>
+<ul><li>文中 <code>firmware/esp32s3/main/net_link.c:33</code> 表示&quot;这个文件的第 33 行&quot;，用记事本或 VS Code 打开就能看到。看不懂代码没关系，先记住位置。</li><li>第 9 章是<strong>复制即用</strong>的提示词。想让网页版 AI 带你学，把整份手册发给它，然后从 9.2 开始。</li><li>自己阅读建议双击 <code>docs/用户手册.html</code>（带目录和排版）；喂给 AI 用 <code>docs/用户手册.md</code>（纯文本最省事）。</li></ul>
+<hr>
+<h2 id="sec-3">0. 一分钟认识它</h2>
+<p>这不是&quot;一台&quot;对讲机，而是<strong>三块开发板组成的一个小网络</strong>：</p>
+<ul><li><strong>ESP32-S3 手持机</strong>：带 2.8 寸屏、触摸、喇叭和麦克风，能发文字、能按住说话。</li><li><strong>ESP8266 网页节点 ×2</strong>：没有屏幕，但它会开一个 Wi-Fi，手机连上后用浏览器就能收发文字，等于<strong>把手机变成对讲机</strong>。</li></ul>
+<p>三块板子之间不用路由器、不用密码、不用手机流量。它们用芯片自带的 <strong>ESP-NOW</strong> 直接&quot;隔空喊话&quot;。</p>
+<p><img src="images/ui-main.png" alt="界面示意图（渲染，不是实拍）"></p>
+<table><thead><tr><th>设备</th><th>角色</th><th>你看到什么</th></tr></thead><tbody><tr><td>ESP32-S3（屏幕板）</td><td>手持对讲机</td><td>黑色 + 荧光绿界面、聊天记录、节点列表、设置</td></tr><tr><td>ESP8266 ×2</td><td>中继 / 手机入口</td><td>开 Wi-Fi <code>ESP-NOW-CHAT</code>，手机打开 <code>192.168.4.1</code> 就是聊天页</td></tr><tr><td>手机</td><td>浏览器终端</td><td>连上 8266 的 Wi-Fi 后收发文字</td></tr></tbody></table>
+<p>开机默认名字：S3 = <code>NODE-xxxx</code>（MAC 地址后两位），8266 = <code>WEB-xxxx</code>（芯片编号）；两个都能改（见 2.4 / 3.2）。</p>
+<p><strong>能做的事</strong>：文字聊天、节点自动发现、最多 3 次中继（Mesh）、S3 之间语音对讲、<strong>手机网页与 S3 画板同步</strong>、<strong>用信号强度找设备（FIND）</strong>、改节点名、调音量和亮度。</p>
+<p><strong>现在做不到的事</strong>：8266 不参与语音（语音只在 S3 之间、单跳）；画板内容不保存；<strong>FIND 只能判断远近，不能指方向、不能显示地图</strong>；没有加密（同一频道的人都能收到）；界面目前是英文。</p>
+<hr>
+<h2 id="sec-4">1. 硬件与连接</h2>
+<table><thead><tr><th>部件</th><th>说明</th></tr></thead><tbody><tr><td>主控板</td><td>ES3C28P / ES3N28P 2.8&quot; 开发板：ESP32-S3、16MB Flash、8MB PSRAM</td></tr><tr><td>屏幕</td><td>ILI9341，SPI，240×320</td></tr><tr><td>触摸</td><td>FT6x36，I2C 地址 0x38</td></tr><tr><td>音频</td><td>ES8311 编解码 + 功放，16kHz</td></tr><tr><td>电池</td><td>3.7V 锂电（<strong>必须带保护板</strong>），板载 TP4054 充电（约 300mA）</td></tr><tr><td>ESP8266</td><td>Wemos D1 mini，4MB Flash，USB 供电即可</td></tr></tbody></table>
+<p><strong>你不需要焊任何线</strong>：屏幕、触摸、音频、充电都在开发板上接好了。只有换板子时才需要改引脚（见 <code>docs/HARDWARE.md</code>）。</p>
+<p>供电与距离：</p>
+<ul><li>电池 4000mAh 实测可连续用 20~30 小时；充满约 14~17 小时；插 USB 也能用。</li><li>空旷处 ESP-NOW 通信可达上百米；室内有墙、有人、有 Wi-Fi 干扰时，<strong>现实距离约 30~80 米</strong>。</li><li>距离不够时，把一块 8266 放在中间当&quot;传话人&quot;（第 5.4 节的中继）。</li></ul>
+<hr>
+<h2 id="sec-5">2. ESP32-S3 手持机怎么用</h2>
+<h3 id="sec-6">2.0 开机动画</h3>
+<p>开机后先显示<strong>全屏</strong>像素风画面：</p>
+<ul><li>屏幕 240×320，画面 <strong>240×320 铺满</strong>，没有左右黑边；</li><li>中间：<strong>本机名称</strong>（从 NVS 读取，比如 <code>PENGXY</code> / <code>BENSEAN</code>），运行时叠加；</li><li>右下角：小号 <code>彭星源</code>（像素风）；</li><li>顶部：<code>ESP32-S3</code> / <code>2.8in</code>；</li><li>0.7 秒淡入 + 从 66% 放大到 100%；</li><li>底部一条橙色细进度线走 1.8 秒；</li><li>约 2.3 秒后淡出，进入主界面。</li></ul>
+<p>文件：</p>
+<ul><li><code>logo_pixel.png</code>：开机图源文件（240×320，像素风）</li><li><code>tools/make_pixel_logo.py</code>：生成/修改这张像素图</li><li><code>tools/gen_boot_logo.py</code>：把图片转成 LVGL RGB565 数组</li></ul>
+<p>换 logo：</p>
+<ol><li>改 <code>tools/make_pixel_logo.py</code> 里的文字/颜色，或直接替换 <code>logo_pixel.png</code>（保持 240×320，3:4）；</li><li>运行 <code>python tools/gen_boot_logo.py</code>；</li><li>重新 <code>idf.py build</code>、烧录。</li></ol>
+<p>如果不想自己跑，把新图发我，我重新生成并烧录。</p>
+<h3 id="sec-7">2.1 主界面</h3>
+<pre><code>┌──────────────────────────────┐ 240×320 竖屏
+│ ⚙   ● NODE-2EC0      🔋 85%  │ ← 状态栏（34px）
+├──────────────────────────────┤
+│         CH 6 | READY         │ ← 系统消息（灰色居中）
+│  ┌────────────┐              │
+│  │ 你在哪？    │              │ ← 收到的（靠左，深灰气泡）
+│  └────────────┘              │
+│              ┌────────────┐  │
+│              │ 我在楼下    │  │ ← 自己发的（靠右，荧光绿气泡）
+│              └────────────┘  │
+├──────────────────────────────┤
+│  ╭──────╮   [  OK  ] [FIND ] │ ← 底栏（70px）
+│  │ HOLD │   [DRAW ] [⌨TEXT] │
+│  │ TALK │                    │
+│  ╰──────╯                    │
+└──────────────────────────────┘</code></pre>
+<table><thead><tr><th>位置</th><th>元素</th><th>含义</th></tr></thead><tbody><tr><td>左上</td><td>⚙ 齿轮</td><td>点它进 SETTINGS（设置页）</td></tr><tr><td>中上</td><td>圆点 + 文字</td><td>绿点=有在线节点；灰点=没有；文字是节点名或 <code>2 NODES</code></td></tr><tr><td>右上</td><td>电池图标 + 百分比</td><td>每 5 秒测一次电池</td></tr><tr><td>状态栏下方</td><td>橙色时间</td><td>BLE 对时后显示 <code>HH:MM:SS</code>，在 `CH 6 \</td><td>READY` 上方</td></tr><tr><td>中间</td><td>聊天气泡</td><td>左灰=收到，右绿=自己发；最多留 40 条</td></tr><tr><td>左下</td><td>圆形 <code>HOLD TALK</code></td><td>按住说话，变绿显示 <code>ON AIR</code></td></tr><tr><td>右下</td><td><code>OK</code></td><td>快捷短语，点一下立即发</td></tr><tr><td>右下</td><td><code>FIND</code></td><td>首页直接进“找设备”（默认找最强节点，替代原来的 <code>HI</code>）</td></tr><tr><td>右下</td><td><code>DRAW</code></td><td>直接打开画板（不再放 <code>COMING</code>）</td></tr><tr><td>右下</td><td><code>⌨ TEXT</code></td><td>打开横屏键盘自己打字</td></tr><tr><td>右上</td><td><code>TALK</code> / <code>RX</code> 小条</td><td>按住说话时显示 <code>TALK</code>+电平条；收到语音时显示 <code>RX</code></td></tr></tbody></table>
+<blockquote><p>实机界面是<strong>英文</strong>，图是中文设计稿。原因和改法见 6.3。</p></blockquote>
+<h3 id="sec-8">2.2 发一条文字</h3>
+<ol><li>点右下角 <strong><code>⌨ TEXT</code></strong>，屏幕会<strong>转成横屏</strong>并弹出键盘。</li><li>最多输入 <strong>48 个字符</strong>（当前键盘只能输入英文和数字；让中文显示出来见 6.3）。</li><li>点键盘上的 <strong>OK</strong>（回车）发送；点右上角 <strong>X</strong> 取消。</li><li>发送后屏幕自动转回竖屏，自己发的消息出现在右侧。</li></ol>
+<p>对方（S3 或手机网页）会看到 <code>发送者名字: 内容</code>。</p>
+<h3 id="sec-9">2.3 语音对讲（PTT）</h3>
+<ol><li><strong>按住</strong>左下角圆形按钮不松，按钮变绿、显示 <code>ON AIR</code>。</li><li>这时屏幕右上角会出现 <strong><code>TALK</code> + 电平条</strong>，表示正在发送。</li><li>对着板子说话，松开即结束；对方正在说话时右上角显示 <strong><code>RX</code></strong>。</li><li>对方的 S3 会直接外放，不需要接听。</li></ol>
+<p>要注意：</p>
+<ul><li><strong>半双工</strong>：同一时间只能收或发。一方说话时，另一方既听不到、也发不出去。</li><li><strong>只支持 S3 之间</strong>：8266 没有麦克风和喇叭。</li><li><strong>只支持单跳</strong>：语音不中继，两块 S3 要能直接收到彼此。</li><li>8266 不参与语音；手机只做文字和画板。</li><li>离嘴 10~20cm 说话最清楚；环境太吵时对方会听到杂音。</li><li>已加入<strong>麦克风降噪</strong>：24dB 麦克风增益 + 软件 AGC + 频谱降噪；小声说话会被自动拉高，风噪/底噪会被压低。</li><li>如果对方完全听不到，先看屏幕有没有 <code>TALK</code> / <code>RX</code>；现在丢包导致的 <code>START</code> 丢失会自动恢复，不会整段都静音。</li><li>语音包现在带 <strong>ADPCM 状态</strong>，并每帧发两次；100m 有丢包时只损失单帧，不会再出现整段机器人声/完全失真。</li><li><strong>熄屏待机时收到语音会自动点亮屏幕</strong>，和收到文字一样；待机时 Wi-Fi 不再 modem sleep，所以待机耗电会比以前高一点。</li><li><strong>8266 不转发语音</strong>：它只中继 HELLO/TEXT/DRAW/TIME。语音要跨身体/遮挡，需要把 S3 抬高、换天线，或以后加第三块 S3 做语音中继。</li></ul>
+<h3 id="sec-10">2.4 查看在线节点 / 改本机名字（NODES 页）</h3>
+<ol><li>点左上角 <strong>⚙</strong> → 进入 <code>SETTINGS</code>。</li><li>点 <strong><code>NODES</code></strong> 这一行 → 进入 <code>NODES</code> 页。</li><li>页面内容：</li></ol>
+<ul><li>顶部 <code>NODES</code> 标题，右边 ↻ 刷新按钮（点一下立刻广播一次&quot;我在这&quot;）。</li><li>本机卡片：名字 + <code>CH 6 | NO LINK</code>。</li><li><code>MY NAME</code> 一行：显示当前名字，右边 <strong><code>EDIT</code></strong>。</li><li><code>NEARBY</code> 列表：附近节点名 + 信号强度（<code>-42 dBm</code> 越接近 0 越强；低于 -85 就很弱）。</li></ul>
+<ol><li>改名：点 <code>EDIT</code> → 横屏键盘输入（<strong>最多 23 个字符</strong>）→ 键盘 OK。</li></ol>
+<p>名字立即广播，<strong>重启也不会丢</strong>（存在 NVS 里）。</p>
+<ol><li>列表是自动刷新的：节点每 3 秒报一次到，<strong>10 秒</strong>没声音就从列表消失。</li><li>顶栏有 <strong><code>FIND</code></strong> 按钮，点它进入“找设备”；也可以直接点某个节点行，专门找那一个。</li></ol>
+<blockquote><p>想让别人也看到你的新名字，对方必须收到你的 HELLO（等最多 3 秒，或点 ↻）。</p></blockquote>
+<h3 id="sec-11">2.4.1 找设备（FIND，靠信号强度）</h3>
+<ol><li>首页右下角直接点 <strong><code>FIND</code></strong>（默认找信号最强的节点）；也可以 <code>SETTINGS → NODES</code>，点顶栏 <code>FIND</code> 或列表里的某个节点。</li><li>进入 <code>FIND</code> 页后：</li></ol>
+<ul><li>顶部是目标节点名；</li><li>中间是实时 <code>-XX dBm</code>、5 格信号条、<code>~X m</code>；</li><li>越靠近，<strong>蜂鸣声越急促</strong>；远了就变慢。</li></ul>
+<ol><li>拿着 S3 走动，看着信号条/听蜂鸣找方向；找到目标后按左上角返回。</li><li>目标断电或走远：显示 <code>NO SIGNAL</code>，蜂鸣停止。</li></ol>
+<p>注意：</p>
+<ul><li>这是<strong>信号强度</strong>定位，不是 GPS：只能判断“近/远”，<strong>不能指方向</strong>，也不能显示地图。</li><li>距离 <code>~X m</code> 是估算值，墙体、人体、天线方向都会影响，误差可能几米到十几米；很近时显示 <code>~0.3 m</code> 这类小数。</li><li>屏幕文字是英文：<code>NEAR = FASTER BEEP</code> 表示“越近蜂鸣越快”，<code>RSSI: PROXIMITY ONLY</code> / <code>NO DIRECTION / MAP</code> 表示“只能判断远近，没有方向/地图”。</li><li>为了适配 3D 打印外壳，主要按钮和图标用 18px 字体并加大边缘点击范围。</li><li>8266 也能被找到（它会回 PONG）；但 8266 自己不测 RSSI。</li><li>旧固件节点不会回 PONG，只能靠 3 秒一次的 HELLO，更新会慢一些；建议所有板子都升级。</li><li>找设备时如果正好在语音对讲，蜂鸣会暂停，避免和语音抢喇叭。</li></ul>
+<h3 id="sec-12">2.5 调音量和亮度（SETTINGS 页）</h3>
+<table><thead><tr><th>项目</th><th>操作</th><th>范围</th><th>默认</th></tr></thead><tbody><tr><td>VOLUME</td><td>点 <code>-</code> / <code>+</code>，每次 10%</td><td>0~100%</td><td>85%（每次调节会&quot;嘀&quot;一声）</td></tr><tr><td>BRIGHTNESS</td><td>点 <code>-</code> / <code>+</code>，每次 10%</td><td>5~100%</td><td>70%</td></tr></tbody></table>
+<p><strong>重要</strong>：音量、亮度<strong>只在本次开机有效</strong>，重启后回到 85% / 70%。只有<strong>节点名</strong>会被保存。</p>
+<p>SETTINGS 布局：上面 VOLUME / BRIGHTNESS 两行，中间 <strong>2×2 网格</strong> <code>NODES</code>、<code>DRAW</code>、<code>CLOCK</code>、<code>POWER</code>，最下面一条 <strong><code>RF SCAN</code></strong>。按钮都加大了，顶栏可见。</p>
+<h3 id="sec-13">2.5.1 软件待机 / 点屏唤醒（无实体按键）</h3>
+<ol><li>进 <code>SETTINGS</code>，点右下角的 <strong><code>POWER</code></strong> → 屏幕、背光、喇叭立刻关闭。</li><li>也可以不管它：<strong>60 秒内没有触摸、没有收发消息、没有语音</strong>，会自动进入待机。</li><li>想唤醒：<strong>用手指点一下屏幕任意位置</strong>（约 0.8 秒后生效），背光和音量恢复，回到主界面。</li></ol>
+<p>注意：</p>
+<ul><li>这是<strong>软件待机</strong>，不是真正断电：ESP32 还在运行，电池仍会消耗；只是屏幕/喇叭关了，Wi-Fi 进入 modem sleep。</li><li>待机时 Wi-Fi 在省电模式，消息可能收不到或延迟，<strong>醒来不会补发</strong>；重要消息别依赖待机时接收。</li><li><code>FIND</code> 页不会自动待机，避免你走路找设备时黑屏。</li><li>背面 RGB 灯：</li><li><strong>发送</strong>（文字/语音/画板）时红色呼吸一下；</li><li><strong>接收</strong>时绿色呼吸一下；</li><li><strong>待机</strong>时红→绿→蓝缓慢呼吸（亮度很低，省电）。</li><li>想真正“零功耗关机”，需要加电源锁存/负载开关硬件；纯软件做不到，因为电池一直连着。</li><li>如果点一下没醒，再点一下；屏幕黑是正常的（背光已经是 0）。</li></ul>
+<h3 id="sec-14">2.5.2 时钟 / 手动设置 / BLE 对时</h3>
+<ol><li><code>SETTINGS → CLOCK</code> 进入时钟页，显示 <code>HH:MM:SS</code> 和日期。</li><li>刚开机还没对时的时候显示 <code>--:--:-- / NO TIME</code>。</li><li><strong>手动设置（最方便）</strong>：</li></ol>
+<ul><li>点时钟页右上角 <strong><code>SET</code></strong>；</li><li>点一下要改的字段（<code>YEAR</code> / <code>MONTH</code> / <code>DAY</code> / <code>HOUR</code> / <code>MINUTE</code>）；</li><li>用下面的大 <strong><code>-</code> / <code>+</code></strong> 调到当前时间，例如 10:20；</li><li>点右上角 <strong><code>SAVE</code></strong>。</li></ul>
+<ol><li><strong>只调一台 S3 即可</strong>：保存后本机会通过 ESP-NOW 广播时间，其他 S3 自动跟着同步（8266 只负责中继），不需要一台一台设置；主设备每 15 秒重播一次，新开机的 S3 最多等十几秒就能对上。</li><li>如果一台 S3 开机时还没有时间：它会<strong>先发一次时间查询，之后每 60 秒再问一次</strong>；附近任何一台已经有时间的 S3 都会回时间，不需要你操作。</li><li>也可以用手机 <strong>nRF Connect</strong> 对时（可选）：</li></ol>
+<ul><li>连接 <strong><code>ESPNow-Clock</code></strong>，往 RX 写文本 <code>T&lt;Unix 时间戳&gt;</code>，例如 <code>T1795832400</code>（10:20）；</li><li>效果和手动 SET 一样，也会广播给其他设备。</li></ul>
+<ol><li>时钟页不会自动待机（当钟看时不会黑屏）；返回按左上角。</li></ol>
+<p>注意：</p>
+<ul><li>现在<strong>没有加 RTC 芯片</strong>，时间只存在 S3 内部 RTC：<strong>断电/换电池后会丢</strong>，重新在任意一台上 SET 一次即可，其他会自动同步。</li><li>对时广播是 <strong>ESP-NOW 中继</strong>：S3 之间直接同步；8266 在中间会把时间包转发出去。</li><li>时区固定为 <strong>中国标准时间 CST-8</strong>。</li><li>想断电继续走时，需要以后加 DS3231 这类 RTC 模块。</li><li>BLE 和 Wi-Fi/ESP-NOW 共用 2.4G，同时工作时距离/延迟可能略受影响。</li></ul>
+<h3 id="sec-15">2.5.3 侧滑返回</h3>
+<ul><li>在 <code>SETTINGS</code>、<code>NODES</code>、<code>FIND</code>、<code>CLOCK</code>、<code>RF SCAN</code> 页，用手指<strong>横向滑一下</strong>（左右都行，约 60px 以上），会<strong>返回上一页</strong>。</li><li><code>DRAW</code> 画板页不启用侧滑，避免画线时误触返回；画板请点左上角返回。</li><li>主页面没有上一页，侧滑不动作。</li></ul>
+<h3 id="sec-16">2.5.4 RF SCAN（2.4G 频谱 / 被动监测）</h3>
+<p>入口：<code>SETTINGS → RF SCAN</code>。</p>
+<p>界面：</p>
+<ul><li>顶部：AP 数量、当前监听信道、MON 状态。</li><li>中间：1~13 信道占用柱状图（柱子越高，该信道 AP 越多）。</li><li>下面：可滚动的 AP 列表（最多 24 个，按信号强弱排序）：SSID、RSSI、信道、加密方式。</li><li>底部：<code>SCAN</code> 重新扫描，<code>MON ON/OFF</code> 开关被动监听。</li></ul>
+<p>功能：</p>
+<ul><li><strong>AP 扫描</strong>：2.4G AP 列表、信号强度、信道、加密方式；列表可上下滑动。</li><li><strong>被动监听</strong>：只接收管理帧，统计 Deauth / Disassoc / Beacon。</li><li><strong>告警</strong>：</li><li>Deauth/Disassoc 速率高：显示红色 <code>DEAUTH ALERT</code>。</li><li>Beacon 异常多：显示橙色 <code>BEACON ALERT</code>。</li><li>打开页面后每 15 秒自动扫描一次；离开页面自动关闭被动监听。</li></ul>
+<p>限制：</p>
+<ul><li><strong>只支持 2.4G</strong>，S3 没有 5GHz。</li><li><strong>只接收，不发送攻击帧</strong>：不做 deauth、不做信标洪泛、不做假登录页、不抓握手包。</li><li>扫描/监听会短暂占用 2.4G 射频，ESP-NOW 消息和 BLE 可能延迟；离开 RF 页面就恢复。</li><li>被动监听一次只能看当前信道，不能同时监听全部信道。</li></ul>
+<h3 id="sec-17">2.6 哪些设置会保存？</h3>
+<table><thead><tr><th>设置</th><th>存在哪里</th><th>重启后</th></tr></thead><tbody><tr><td>节点名</td><td>S3 的 NVS、8266 的 EEPROM</td><td>✅ 保留</td></tr><tr><td>音量</td><td>内存</td><td>❌ 回 85%</td></tr><tr><td>亮度</td><td>内存</td><td>❌ 回 70%</td></tr><tr><td>聊天记录</td><td>内存</td><td>❌ 清空</td></tr><tr><td>时间</td><td>S3 内部 RTC</td><td>❌ 断电丢失，需 BLE 重新对时</td></tr></tbody></table>
+<hr>
+<h2 id="sec-18">3. 手机网页端怎么用（ESP8266）</h2>
+<h3 id="sec-19">3.1 连接步骤</h3>
+<ol><li>给 8266 插 USB 供电（等 3 秒左右启动）。</li><li>手机打开 Wi-Fi，连接 <strong><code>ESP-NOW-CHAT</code></strong>，密码 <strong><code>12345678</code></strong>。</li></ol>
+<ul><li>手机会提示&quot;此 Wi-Fi 无法上网&quot;，选择<strong>继续使用</strong>即可（它本来就不上网）。</li><li>8266 已开“强制门户”：iPhone 一般会自动弹出登录页（点“登录”就打开网页）；安卓会提示“登录到网络”，点一下即可。</li></ul>
+<ol><li>如果没有自动弹出，就打开浏览器，输入 <strong><code>http://192.168.4.1</code></strong>，回车。</li><li>看到黑底荧光绿的聊天页就成功了。</li></ol>
+<h3 id="sec-20">3.2 页面元素</h3>
+<table><thead><tr><th>位置</th><th>元素</th><th>作用</th></tr></thead><tbody><tr><td>顶部左</td><td>节点名（如 <code>WEB-164636</code>）</td><td>当前 8266 的名字</td></tr><tr><td>顶部右</td><td>状态文字</td><td>显示节点名、peers（在线节点数）、rx 和 tx（收/发计数）</td></tr><tr><td>名字行</td><td>输入框 + <code>SET NAME</code></td><td>改 8266 的节点名（最多 23 字符，存 EEPROM）</td></tr><tr><td>提示行</td><td><code>AP: ... / 本页与 ESP32 对讲机互通</code></td><td>固定说明</td></tr><tr><td>中间</td><td>消息区</td><td>自己发=绿色靠右；收到=深灰靠左，带发送者名字</td></tr><tr><td>顶部</td><td>画板</td><td>页面最上方就是画板，可直接画</td></tr><tr><td>画板栏</td><td>红/绿/蓝三个圆点 + <code>清空</code></td><td>选颜色；<code>清空</code> 让所有设备一起清空</td></tr><tr><td>底部</td><td>输入框 + <code>SEND</code></td><td>输入文字，回车或点 SEND 发送</td></tr><tr><td>底部</td><td><code>OK</code> <code>HI</code></td><td>快捷短语，点一下立即发</td></tr></tbody></table>
+<h3 id="sec-21">3.3 它是怎么&quot;收到&quot;消息的</h3>
+<p>网页不是实时推送，而是<strong>每 0.8 秒问一次服务器</strong>：&quot;有新消息吗？&quot; 所以你发出去到对方看到，通常延迟不到 1 秒，这对讲机场景完全够用。</p>
+<h3 id="sec-22">3.4 几个实际细节</h3>
+<ul><li>8266 的 Wi-Fi 和 ESP-NOW <strong>用同一个信道 6</strong>，所以它既能给手机开热点，又能和对讲机通信。</li><li>两块 8266 的热点名和密码一样，但<strong>彼此独立</strong>；手机连哪一块，就通过哪一块收发（连信号强的那个）。</li><li>8266 自己最多缓存 <strong>40 条</strong>消息、单条文字最多 <strong>96 个字符</strong>；刷新网页会重新拉取缓存。</li><li>网页改的名字会立即广播，S3 顶部和 NODES 页会显示新名字。</li><li>8266 <strong>没有麦克风和喇叭</strong>，也不参与语音；它只负责文字聊天和<strong>画板同步</strong>（见 3.5）。</li></ul>
+<h3 id="sec-23">3.5 画板同步（手机 + S3）</h3>
+<p>8266 网页和 S3 屏幕都有画板，画的内容会互相同步：</p>
+<p><strong>手机画板</strong></p>
+<ol><li>手机连 <code>ESP-NOW-CHAT</code>，打开 <code>http://192.168.4.1</code>。</li><li>页面上方就是画板；先点红/绿/蓝三个圆点选颜色，再用手指在黑色区域画。</li><li>点 <code>清空</code> 会把所有设备上的画板清空。</li><li>画的内容会同步到其他手机和 S3 的 DRAW 页。</li></ol>
+<p><strong>S3 画板</strong></p>
+<ol><li>S3 主界面右下角点 <code>DRAW</code>（也可以 ⚙ → <code>SETTINGS</code> → <code>DRAW</code>）。</li><li>先用顶部三个圆点选红/绿/蓝，再直接用手写笔画；右上角 <code>CLR</code> 清空，左上角返回。</li><li>S3 画的会出现在手机网页上；手机画的会出现在 S3 画板上，颜色也跟着同步。</li></ol>
+<p>注意：</p>
+<ul><li>三原色是 <strong>红 / 绿 / 蓝</strong>；画过去的线条保留发送方选的颜色。</li><li>画板通过 ESP-NOW 实时广播；语音已从 8266 移除，S3 之间的 PTT 语音不受影响。</li><li>画板内容不保存，重启或刷新页面会清空。</li><li>手机网页和 S3 要在同一个 8266 的覆盖范围内。</li></ul>
+<hr>
+<h2 id="sec-24">4. 烧录：把程序装进板子</h2>
+<blockquote><p>出厂板子通常是空的。只有&quot;烧录&quot;过，板子才会变成对讲机。 这一章<strong>不需要懂代码</strong>，照着做即可。</p></blockquote>
+<h3 id="sec-25">4.1 先装工具</h3>
+<table><thead><tr><th>板子</th><th>需要装</th><th>作用</th></tr></thead><tbody><tr><td>ESP32-S3</td><td><strong>ESP-IDF 5.5.x</strong>（5.5.4 验证过）+ Python 3.11</td><td>编译/烧录 S3 程序</td></tr><tr><td>ESP8266</td><td><strong>arduino-cli</strong> + <strong>ESP8266 core 3.1.1</strong></td><td>编译/烧录 8266 程序</td></tr></tbody></table>
+<p>装好后，项目里已经准备好 4 个脚本，你只需要在命令行里输入一条命令：</p>
+<table><thead><tr><th>脚本</th><th>用途</th></tr></thead><tbody><tr><td><code>tools/build_esp32s3.bat</code></td><td>编译 S3（在 ESP-IDF 命令行里运行）</td></tr><tr><td><code>tools/flash_esp32s3.bat COM8</code></td><td>烧录 S3（COM8 换成你的串口号）</td></tr><tr><td><code>tools/build_esp8266.bat</code></td><td>编译 8266</td></tr><tr><td><code>tools/flash_esp8266.bat COM14</code></td><td>烧录 8266（COM14 换成你的串口号）</td></tr></tbody></table>
+<p><strong>串口号怎么查</strong>：右键&quot;开始&quot;→ 设备管理器 → &quot;端口(COM 和 LPT)&quot;，看到 <code>USB-SERIAL CH340 (COM8)</code> 之类，括号里就是。</p>
+<h3 id="sec-26">4.2 烧录 ESP32-S3</h3>
+<p><strong>① 打开命令行。</strong> 从开始菜单打开 <strong>&quot;ESP-IDF 5.5 CMD&quot;</strong>（不是普通 cmd）。</p>
+<p><strong>② 编译。</strong> 输入下面两行，回车：</p>
+<pre><code class="language-bat">cd /d C:\Users\23965\Desktop\ESPNow-WalkieTalkie
+tools\build_esp32s3.bat</code></pre>
+<p>第一次编译约 3~10 分钟。最后显示 <code>Build OK</code> 就是成功，产物在 <code>firmware\esp32s3\build\2.8inch_ESP32-S3_LVGL.bin</code>。</p>
+<blockquote><p>如果项目不在 <code>C:\Users\23965\Desktop\ESPNow-WalkieTalkie</code>，把第一行换成实际文件夹路径。</p></blockquote>
+<p><strong>③ 烧录。</strong> 用 USB 线连上 S3，输入：</p>
+<pre><code class="language-bat">tools\flash_esp32s3.bat COM8</code></pre>
+<p><strong>④ 确认。</strong> 烧完板子自动重启：屏幕亮、听到&quot;嘀&quot;一声、主界面出现系统消息 <code>CH 6 | READY</code>。</p>
+<h3 id="sec-27">4.3 烧录 ESP8266</h3>
+<p><strong>① 打开命令行。</strong> 普通 cmd 或 PowerShell 即可（能用 <code>arduino-cli</code> 就行）。</p>
+<p><strong>② 编译。</strong> 输入：</p>
+<pre><code class="language-bat">cd /d C:\Users\23965\Desktop\ESPNow-WalkieTalkie
+tools\build_esp8266.bat</code></pre>
+<p><strong>③ 烧录。</strong> 插上 8266，输入：</p>
+<pre><code class="language-bat">tools\flash_esp8266.bat COM14</code></pre>
+<p><strong>④ 确认。</strong> 成功结束会提示 <code>Done. The ESP8266 should now open AP &quot;ESP-NOW-CHAT&quot;</code>。</p>
+<h3 id="sec-28">4.4 怎么确认真的成功了</h3>
+<table><thead><tr><th>板子</th><th>成功标志</th></tr></thead><tbody><tr><td>S3</td><td>屏幕亮、开机&quot;嘀&quot;一声、主界面出现系统消息</td></tr><tr><td>8266</td><td>手机能搜到 <code>ESP-NOW-CHAT</code>，打开网页能看到聊天界面</td></tr></tbody></table>
+<p>S3 的系统消息内容是 <code>CH 6 | READY</code>（表示&quot;信道 6，准备就绪&quot;）。</p>
+<h3 id="sec-29">4.5 烧录失败对照表</h3>
+<table><thead><tr><th>报错/现象</th><th>原因</th><th>怎么办</th></tr></thead><tbody><tr><td><code>idf.py not found</code></td><td>没在 ESP-IDF 命令行里</td><td>打开&quot;ESP-IDF 5.5 CMD&quot;再运行</td></tr><tr><td><code>arduino-cli not found</code></td><td>没装或没进 PATH</td><td>装 arduino-cli，或设置环境变量 <code>ARDUINO_CLI</code></td></tr><tr><td>路径里有中文/空格导致报错</td><td>ESP-IDF 对中文路径不友好</td><td>把项目放到<strong>纯英文路径</strong>（如 <code>C:\ESPNow</code>）</td></tr><tr><td>烧录时&quot;端口被占用&quot;</td><td>串口监视器还开着</td><td>关掉 Arduino 串口监视器 / 其它串口工具</td></tr><tr><td>烧录一半失败</td><td>USB 线差、口松</td><td>换一根<strong>能传数据</strong>的线、换 USB 口</td></tr><tr><td><code>GCC internal compiler error</code></td><td>内存不足</td><td>在 ESP-IDF 命令行里改用 <code>ninja -j 4</code> 再 <code>idf.py build</code></td></tr><tr><td>烧完没反应</td><td>板子没进下载模式</td><td>按住板上的 BOOT 键再点烧录，或换线</td></tr></tbody></table>
+<h3 id="sec-30">4.6 养成三个习惯</h3>
+<ol><li><strong>改之前先备份</strong>：把整个项目文件夹复制一份，或 <code>git commit</code> 一次。</li><li><strong>一次只改一件事</strong>：改完烧录、验证，再改下一件。这样出问题才知道是谁引起的。</li><li><strong>先只烧一块板</strong>：确认能开机、能进界面，再烧其它板，避免三块一起出问题。</li></ol>
+<hr>
+<h2 id="sec-31">5. 原理：它为什么能工作</h2>
+<blockquote><p>这一章不需要背。看懂大概，遇到问题能猜到方向就够了。</p></blockquote>
+<h3 id="sec-32">5.1 三个关键词：广播、信道、帧</h3>
+<ul><li><strong>广播</strong>：像在房间里喊话，所有人都能听见，不需要知道对方是谁。</li><li><strong>信道</strong>：像对讲机的频道旋钮。本项目固定用 <strong>Wi-Fi 信道 6</strong>，所有板子必须在同一个频道才听得见。</li><li><strong>帧</strong>：每次&quot;喊&quot;的内容不是随便说的，而是按固定格式打包的一小段数据（一张&quot;贴了标签的纸条&quot;）。</li></ul>
+<p>ESP-NOW 就是乐鑫芯片自带的一种&quot;短消息广播&quot;：不用连路由器、不用建立连接，直接发。</p>
+<h3 id="sec-33">5.2 一条文字消息的旅程</h3>
+<pre><code>① 你点 &quot;OK&quot;
+   ↓
+② 程序把文字打包成&quot;帧&quot;（21 字节头 + 正文 + 2 字节校验）
+   ↓
+③ 通过 Wi-Fi 信道 6 广播出去（目标地址 FF:FF:FF:FF:FF:FF，即&quot;所有人&quot;）
+   ↓
+④ 附近的每块板子都收到
+   ↓
+⑤ 每块板子检查：魔数对不对？长度对不对？校验码对不对？是不是自己发的？是不是重复的？
+   ↓
+⑥ 全部通过 → 显示在屏幕上 → 如果还有&quot;剩余跳数&quot;，再帮着转发一次</code></pre>
+<p>帧的格式（<code>docs/PROTOCOL.md</code> 有完整版）：</p>
+<table><thead><tr><th>字段</th><th>大小</th><th>作用</th></tr></thead><tbody><tr><td>magic</td><td>2 字节</td><td>固定 <code>0xE5A5</code>，用来认出&quot;这是我们的包&quot;</td></tr><tr><td>ver</td><td>1 字节</td><td>协议版本，目前 1</td></tr><tr><td>type</td><td>1 字节</td><td>1=HELLO（报名字）2=TEXT（文字）3=PTT 4=VOICE（语音）5=DRAW（画板）</td></tr><tr><td>flags</td><td>1 字节</td><td>里面藏着&quot;剩余跳数 TTL&quot;；VOICE 用 bit0/1 表示开始/结束</td></tr><tr><td>seq</td><td>2 字节</td><td>发送方自己的编号，每发一包 +1，用来去重</td></tr><tr><td>src</td><td>6 字节</td><td>发送者的 MAC 地址（相当于身份证）</td></tr><tr><td>dst</td><td>6 字节</td><td>目标地址，本项目永远是广播</td></tr><tr><td>len</td><td>2 字节</td><td>正文有多长</td></tr><tr><td>payload</td><td>≤200 字节</td><td>正文</td></tr><tr><td>CRC16</td><td>2 字节</td><td>校验码，防止收到半截或被打扰坏的包</td></tr></tbody></table>
+<p>为什么要这些字段？</p>
+<ul><li><code>src</code> + <code>seq</code> → 能认出&quot;这条消息是谁发的、第几条&quot;，从而<strong>去重</strong>。</li><li><code>CRC16</code> → 空中信号会被干扰，校验不通过就丢弃，避免屏幕出现乱码。</li><li><code>flags</code> 里的 <strong>TTL</strong> → 控制&quot;还能被转发几次&quot;，防止消息无限循环。</li></ul>
+<h3 id="sec-34">5.3 自动发现：HELLO 心跳</h3>
+<p>每块板子每 <strong>3 秒</strong>广播一次 HELLO，内容就是自己的名字：</p>
+<pre><code>NODE-2EC0  ──HELLO──►  WEB-164636 记住：&quot;NODE-2EC0 在线，信号 -42dBm&quot;</code></pre>
+<ul><li>收到 HELLO 就更新节点列表（名字、信号强度、最后出现时间）。</li><li>超过 <strong>10 秒</strong>没再收到，就认为它下线，从列表里删掉。</li><li>所以你<strong>不需要配对</strong>，开机几秒后节点会自动互相出现。</li></ul>
+<h3 id="sec-35">5.4 Mesh：让消息&quot;接力&quot;跑得更远</h3>
+<p>假设把设备排成一条链：S3 ── A ── B ── C ── D，S3 离 D 太远，直接喊不到。</p>
+<pre><code>S3 发出 TTL=3  ──►  A 收到 TTL=3：显示，转发 TTL=2
+                        └──►  B 收到 TTL=2：显示，转发 TTL=1
+                                  └──►  C 收到 TTL=1：显示，转发 TTL=0
+                                            └──►  D 收到 TTL=0：只显示，不再转发</code></pre>
+<p>三个保护机制（缺一个网络就会&quot;炸&quot;）：</p>
+<table><thead><tr><th>机制</th><th>参数</th><th>解决的问题</th></tr></thead><tbody><tr><td>TTL（剩余跳数）</td><td>3</td><td>防止消息永远转下去</td></tr><tr><td>去重表</td><td>32 条 / 30 秒</td><td>同一条消息可能从两条路各来一次，只显示第一次</td></tr><tr><td>限速 + 随机延迟</td><td>20 帧/秒、延迟 5~25 毫秒</td><td>防止几块板同时转发互相撞车</td></tr></tbody></table>
+<p>去重的例子：A 转发了一次，B 又从另一条路收到同一条（<code>src</code> 和 <code>seq</code> 完全一样），查表发现见过 → 直接丢弃，不显示也不转发。</p>
+<blockquote><p><strong>代价</strong>：跳数越多，延迟越大（每跳多几毫秒到几十毫秒），也更容易丢包。所以语音不中继。</p></blockquote>
+<h3 id="sec-36">5.5 语音为什么能塞进小包</h3>
+<p>原始声音很大：16kHz、16bit，每秒 32KB。ESP-NOW 一包正文最多 200 字节，不可能直接发。做法是：</p>
+<ol><li>每 <strong>20 毫秒</strong>切一小片（320 个采样点）。</li><li>用 <strong>IMA ADPCM</strong> 压缩，4 bit 表示一个采样点 → 320 点变成 <strong>160 字节</strong>（压缩到 1/4）。</li><li>加上 3 字节小头（序号 + 开始/结束标志）→ 一包 <strong>163 字节</strong>。</li><li>每秒发 <strong>50 包</strong>，对方收到后边解压边播放。</li></ol>
+<p>所以语音听起来会有一点&quot;电话音质&quot;，这是正常的。开始说话的第一包带 <code>START</code>，松手的最后一包带 <code>END</code>，接收方靠这两个标志知道什么时候开始、什么时候停。</p>
+<p>这段语音只在两块 S3 之间；8266 不参与语音。</p>
+<p>画板是另一种消息：每包带“颜色（红/绿/蓝）+ 归一化坐标（0~255）+ 线条点”，所有节点收到后按同样坐标和颜色重画；所以不同屏幕尺寸也能对齐，但画板不保存历史。</p>
+<h3 id="sec-37">5.6 程序内部：一个主循环 + 两个语音任务</h3>
+<p>S3 的程序不是&quot;一行行往下跑&quot;，而是：</p>
+<pre><code class="language-c">while (1) {
+    vTaskDelay(pdMS_TO_TICKS(10));   // 每 10 毫秒循环一次
+    power_process();                  // 每 5 秒量一次电池
+    net_link_process();               // 把收到的消息刷到界面、处理转发
+    lv_task_handler();                // 让 LVGL 刷新屏幕、处理触摸
+}</code></pre>
+<p>另外有两个专门的任务（<code>voice_tx</code> / <code>voice_rx</code>）负责语音：一个持续采集麦克风、压缩后广播；另一个从队列取出收到的语音包、解压后播放。它们和主循环之间用&quot;队列&quot;传递数据，互不阻塞。</p>
+<p>为什么要这样分？因为 <strong>LVGL（界面库）不是线程安全的</strong>：所有改界面的动作都必须发生在同一个线程里，否则会花屏、死机。所以网络回调只负责&quot;收下放进队列&quot;，真正显示留给主循环。</p>
+<p>这解释了两个现象：</p>
+<ul><li>屏幕偶尔卡一下：主循环被某个操作占用了。</li><li>语音和界面互不影响：它们跑在不同的任务里。</li></ul>
+<h3 id="sec-38">5.7 数据存在哪里</h3>
+<table><thead><tr><th>数据</th><th>存在哪</th><th>掉电</th></tr></thead><tbody><tr><td>节点名</td><td>S3：NVS（Flash 里的一小块）／8266：EEPROM</td><td>保留</td></tr><tr><td>音量、亮度</td><td>内存变量</td><td>丢失</td></tr><tr><td>聊天记录</td><td>内存数组</td><td>丢失</td></tr></tbody></table>
+<p>NVS 和 EEPROM 都是&quot;Flash 里划出来的一小块&quot;，专门用来存&quot;要记住的小设置&quot;。</p>
+<hr>
+<h2 id="sec-39">6. 代码地图：想改东西时看这里</h2>
+<h3 id="sec-40">6.1 文件职责</h3>
+<table><thead><tr><th>文件</th><th>负责什么</th><th>常改的地方</th></tr></thead><tbody><tr><td><code>firmware/esp32s3/main/main.c</code></td><td>程序入口、初始化、主循环、UI 与网络/语音的&quot;接线&quot;</td><td><code>app_main()</code> 第 108 行起</td></tr><tr><td><code>firmware/esp32s3/main/app_ui.c</code></td><td>全部界面：主屏、NODES、SETTINGS、横屏键盘</td><td>界面文字、颜色、按钮回调</td></tr><tr><td><code>firmware/esp32s3/main/net_link.c</code></td><td>ESP-NOW 收发、帧格式、心跳、去重、中继</td><td>信道、TTL、名字、队列</td></tr><tr><td><code>firmware/esp32s3/main/voice.c</code></td><td>PTT 语音的采集/发送/接收/播放</td><td>帧长、队列长度</td></tr><tr><td><code>firmware/esp32s3/main/audio.c</code></td><td>I2S + ES8311 驱动、开机提示音</td><td>采样率、引脚</td></tr><tr><td><code>firmware/esp32s3/main/adpcm.c</code></td><td>声音压缩/解压算法</td><td>一般不用动</td></tr><tr><td><code>firmware/esp32s3/main/power.c</code></td><td>背光亮度、电池电压测量</td><td>默认亮度、分压比</td></tr><tr><td><code>firmware/esp32s3/main/es8311.*</code></td><td>音频编解码芯片驱动</td><td>默认音量 85</td></tr><tr><td><code>firmware/esp8266/web_chat/web_chat.ino</code></td><td>8266 逻辑：网页服务、画板同步、ESP-NOW 中继</td><td>Wi-Fi 名/密码、中继、画板缓冲</td></tr><tr><td><code>firmware/esp8266/web_chat/page.h</code></td><td>8266 网页的 HTML/JS/CSS（单独放，避免 Arduino 误解析 JS）</td><td>网页文字、按钮、画板脚本</td></tr><tr><td><code>firmware/esp32s3/sdkconfig</code></td><td>编译配置（屏幕驱动、字体、Flash…）</td><td>用 <code>idf.py menuconfig</code> 改，不要手改</td></tr></tbody></table>
+<p>行号锚点（改之前先打开看看）：</p>
+<table><thead><tr><th>想找</th><th>位置</th></tr></thead><tbody><tr><td>主循环</td><td><code>main.c:142</code></td></tr><tr><td>主界面搭建</td><td><code>app_ui.c:509</code> <code>build_main_screen()</code></td></tr><tr><td>底栏按钮/PTT 回调</td><td><code>app_ui.c:363</code> <code>build_bottom_bar()</code>、<code>app_ui.c:150</code> <code>ptt_event_cb()</code></td></tr><tr><td>发送文字到网络</td><td><code>main.c:50</code> <code>on_send_text()</code></td></tr><tr><td>帧发送/接收</td><td><code>net_link.c:227</code> <code>send_frame()</code>、<code>net_link.c:289</code> <code>on_recv()</code></td></tr><tr><td>心跳周期</td><td><code>net_link.c:39</code> <code>HEARTBEAT_MS 3000</code></td></tr><tr><td>信道</td><td><code>net_link.c:33</code> <code>ESPNOW_CHANNEL 6</code></td></tr><tr><td>中继参数</td><td><code>net_link.c:46-52</code></td></tr><tr><td>处理一条收到的消息</td><td><code>net_link.c:450</code> <code>process_rx_item()</code></td></tr><tr><td>8266 网页 HTML</td><td><code>page.h</code> 里的 <code>PAGE</code></td></tr><tr><td>8266 启动逻辑</td><td><code>web_chat.ino:539</code> <code>setup()</code></td></tr></tbody></table>
+<h3 id="sec-41">6.2 最常改的 8 个参数</h3>
+<table><thead><tr><th>想改什么</th><th>改哪里</th><th>现在</th><th>注意</th></tr></thead><tbody><tr><td>Wi-Fi 信道</td><td><code>net_link.c:33</code> 和 <code>web_chat.ino:25</code></td><td>6</td><td><strong>所有板子必须一致</strong>，改完都要重烧</td></tr><tr><td>最大中继跳数</td><td><code>net_link.c:46</code>、<code>web_chat.ino:40</code></td><td>3</td><td>调大更远，但更慢、更占频道</td></tr><tr><td>心跳间隔</td><td><code>net_link.c:39</code></td><td>3000ms</td><td>调小更灵敏，但更耗电</td></tr><tr><td>离线判定</td><td><code>net_link.c:86</code></td><td>10000ms</td><td>建议 ≥ 心跳的 3 倍</td></tr><tr><td>节点名长度</td><td>各处 <code>NAME_LEN</code> / 名字数组</td><td>23 字符</td><td>协议、NVS、网页都按 24 字节存</td></tr><tr><td>8266 热点名/密码</td><td><code>web_chat.ino:23-24</code></td><td>ESP-NOW-CHAT / 12345678</td><td>改了手机要重新连</td></tr><tr><td>默认音量/亮度</td><td><code>es8311.h:28</code>、<code>power.c:30</code></td><td>85 / 70</td><td>界面里调的不会保存</td></tr><tr><td>颜色/布局</td><td><code>app_ui.c:33-53</code></td><td>黑 + 荧光绿</td><td>只影响外观</td></tr></tbody></table>
+<h3 id="sec-42">6.3 想把界面改成中文？先看这一段</h3>
+<p>现在界面是英文，<strong>不是遗漏，而是字库限制</strong>：</p>
+<ul><li>屏幕文字用的是 <code>lv_font_montserrat_16</code>，这个字体只有英文字母、数字和符号。</li><li>中文要另一个字库。项目里 LVGL 自带的 <code>LV_FONT_SIMSUN_16_CJK</code> <strong>没有开启</strong>（<code>sdkconfig:2431</code> 写着 is not set）。</li><li>而且内置的 16px 宋体只包含约一千个常用字，生僻字会显示成方框。</li></ul>
+<p>真要改，步骤大致是：</p>
+<ol><li>用 <code>idf.py menuconfig</code> 打开 <code>Component config → LVGL → Font usage → Enable built-in fonts → SIMSUN_16_CJK</code>（或类似路径）。</li><li>在 <code>app_ui.c</code> 初始化处把 <code>ui_font = &amp;lv_font_montserrat_16;</code>（第 623 行附近）换成 <code>&amp;lv_font_simsun_16_cjk</code>。</li><li>把 <code>app_ui.c</code> 里的英文字符串换成中文。</li><li>中文比英文宽，可能还要微调按钮尺寸和行高。</li></ol>
+<blockquote><p>更稳的做法是让 AI 帮你：把 <code>app_ui.c</code> 和 <code>sdkconfig</code> 里字体相关段落发给它，按第 9 章的提示词改。一次只改一种字体，先让界面能显示&quot;你好&quot;两个字，再批量替换。</p></blockquote>
+<h3 id="sec-43">6.4 想加功能，从哪下手</h3>
+<table><thead><tr><th>想加的功能</th><th>从哪里开始</th></tr></thead><tbody><tr><td>收到消息时&quot;嘀&quot;一声</td><td><code>main.c</code> 的 <code>on_send_text()</code> 附近，或 <code>net_link.c:474</code> 的 TEXT 分支，调用 <code>audio_play_beep()</code></td></tr><tr><td>增加一个快捷短语</td><td><code>app_ui.c:380-383</code>，照着 <code>make_chip(...)</code> 复制一行</td></tr><tr><td>新增一个设置项</td><td><code>app_ui.c</code> 的 <code>build_settings_screen()</code>（第 469 行）+ 回调结构体 <code>app_ui.h</code></td></tr><tr><td>新增一种消息类型</td><td><code>net_link.c</code> 的 type 定义与 <code>process_rx_item()</code> 分支，<strong>两端固件必须同步改</strong></td></tr><tr><td>8266 网页换个样子</td><td><code>page.h</code> 里的 <code>PAGE</code>（聊天 + 画板页）</td></tr></tbody></table>
+<h3 id="sec-44">6.5 最好别动的地方</h3>
+<ul><li><code>firmware/esp32s3/components/lvgl/</code>：第三方界面库，改坏了很难查。</li><li>帧结构的字段顺序和大小：一改，旧固件就和新固件通不了话。</li><li><code>sdkconfig</code> 里与屏幕/音频/Flash 相关的配置：改错会黑屏或没声音。要改就一次改一项并记录。</li></ul>
+<hr>
+<h2 id="sec-45">7. 日志与排错</h2>
+<h3 id="sec-46">7.1 串口日志是什么</h3>
+<p>板子运行时会把&quot;我正在干什么&quot;通过 USB 打印到电脑上，这就是日志。它是<strong>排查问题最有效的工具</strong>，比盯着屏幕猜快得多。</p>
+<table><thead><tr><th>板子</th><th>怎么看</th><th>波特率</th></tr></thead><tbody><tr><td>ESP32-S3</td><td><code>idf.py -p COM8 monitor</code>（退出按 <code>Ctrl+]</code>）</td><td>115200</td></tr><tr><td>ESP8266</td><td>Arduino 串口监视器，或任意串口工具</td><td>115200</td></tr><tr><td>通用</td><td><code>python tools/serial_capture.py COM8 8</code>（需 <code>pip install pyserial</code>，抓 8 秒并打印到屏幕）</td><td>115200</td></tr></tbody></table>
+<h3 id="sec-47">7.2 正常开机日志长什么样</h3>
+<p>S3（节选）：</p>
+<pre><code>I (312) MAIN: I2C device found: 0x18
+I (355) MAIN: I2C device found: 0x38
+I (402) APP_UI: UI ready (240x320 portrait, black/neon-green theme)
+I (415) AUDIO: audio ready: 16kHz/16bit, ES8311 @0x18, PA GPIO1
+I (430) VOICE: voice engine ready (16 kHz IMA ADPCM, 20 ms frames)
+I (455) NET_LINK: local node: NODE-2EC0, channel 6
+I (500) MAIN: app started
+I (3650) NET_LINK: online peers (1): WEB-164636</code></pre>
+<p>8266（节选）：</p>
+<pre><code>ESP-NOW web chat booting...
+node name: WEB-164636
+AP: ESP-NOW-CHAT  IP: 192.168.4.1
+esp_now_init=0
+add_peer=0 channel=6
+web server started: http://192.168.4.1
+[STAT] ch=6 rx=12 tx=9 peers=1</code></pre>
+<h3 id="sec-48">7.3 日志关键字对照</h3>
+<table><thead><tr><th>关键字</th><th>含义</th></tr></thead><tbody><tr><td><code>local node: ... channel 6</code></td><td>S3 名字和信道正常</td></tr><tr><td><code>online peers (2): ...</code></td><td>当前在线节点列表（数量变化时打印）</td></tr><tr><td><code>relay tx type=1 seq=5 ttl=2</code></td><td>自己转发了一帧</td></tr><tr><td><code>rx relayed ... hop=1</code></td><td>收到经中继的帧（hop 越大越远）</td></tr><tr><td><code>dedup drop ... seq=5</code></td><td>重复副本，已丢弃（正常现象，说明去重在工作）</td></tr><tr><td><code>[RELAY] type=1 seq=5 ttl=2</code></td><td>8266 版转发日志</td></tr><tr><td><code>[DEDUP] type=1 seq=5</code></td><td>8266 版去重日志</td></tr><tr><td><code>crc mismatch</code></td><td>收到坏包（干扰），已丢</td></tr><tr><td><code>esp_now_send failed</code></td><td>发送失败（极少见）</td></tr><tr><td><code>I2C device found: 0x38</code></td><td>触摸芯片在线</td></tr></tbody></table>
+<h3 id="sec-49">7.4 常见问题排查表</h3>
+<table><thead><tr><th>现象</th><th>最可能的原因</th><th>先做什么</th></tr></thead><tbody><tr><td>S3 顶部一直 <code>NO LINK</code></td><td>其它节点没上电 / 不同信道 / 距离太远</td><td>看 8266 是否开机；三块板都要烧 v1.0.0；靠近再试</td></tr><tr><td>8266 网页打不开</td><td>手机连错 Wi-Fi / 输错地址</td><td>确认连的是 <code>ESP-NOW-CHAT</code>；地址是 <code>http://192.168.4.1</code></td></tr><tr><td>连上 Wi-Fi 没自动弹网页</td><td>手机没弹强制门户 / 已点“取消”</td><td>手动打开 <code>http://192.168.4.1</code>；或关掉 Wi-Fi 再连一次</td></tr><tr><td>画板颜色圆点不显示</td><td>页面缓存了旧版</td><td>下拉刷新/关掉标签页重开；新版圆点应是红/绿/蓝三个圆</td></tr><tr><td>网页能开但收发都没反应</td><td>8266 和对讲机不同信道</td><td>检查 <code>web_chat.ino:25</code> 是否为 6，重烧</td></tr><tr><td>发出去对方收不到，但自己屏幕有</td><td>对方离太远 / 对方没开机 / 语音单跳</td><td>看对方 NODES 列表有没有你；文字可以在中间多放一块 8266 中继</td></tr><tr><td>节点列表有名字但发消息显示 <code>?</code></td><td>对方刚上线，还没发过 HELLO</td><td>等 3 秒，或在对方 NODES 页点 ↻</td></tr><tr><td>S3 没声音</td><td>音量 0 / 喇叭没接 / 音频初始化失败</td><td>看日志有没有 <code>audio ready</code>；调音量听&quot;嘀&quot;声；看电池电压</td></tr><tr><td>语音断断续续</td><td>距离远 / 干扰大 / 双方都在说话</td><td>靠近、换位置、错开说话（半双工）</td></tr><tr><td>手机画板不同步</td><td>8266 没在线 / 手机连错节点 / 页面旧缓存</td><td>刷新页面；确认 <code>ESP-NOW-CHAT</code> 连的是已烧画板固件的 8266</td></tr><tr><td>S3 画的手机看不到</td><td>8266 不在线 / 信道不同</td><td>看 S3 NODES 页有没有 8266；确认都在信道 6</td></tr><tr><td>画板清空不同步</td><td>清空包丢失</td><td>再点一次 <code>清空</code>/<code>CLR</code></td></tr><tr><td>画板线条位置偏</td><td>手机/S3 屏幕比例不同</td><td>画板按 0~255 归一化，若偏差很大请反馈</td></tr><tr><td>FIND 一直 <code>NO SIGNAL</code></td><td>目标断电/太远/旧固件不回 PONG</td><td>靠近目标；确认目标也烧了新固件；看 NODES 里是否在线</td></tr><tr><td>FIND 数字乱跳</td><td>RSSI 受人体/墙体/方向影响</td><td>正常现象，走动时看趋势和蜂鸣快慢，不要看单次数字</td></tr><tr><td>FIND 没有蜂鸣</td><td>音量 0 / 正在语音 / 目标离线</td><td>调大音量；等语音结束；确认不是 <code>NO SIGNAL</code></td></tr><tr><td>屏幕黑屏但日志正常</td><td>亮度最低 / 背光问题</td><td>先等 5 秒；若只是亮度低，可盲点左上角 → SETTINGS → 亮度 <code>+</code>；否则看日志 <code>backlight: 70%</code></td></tr><tr><td>电池百分比不准</td><td>分压比是估算值（<code>power.c:35</code>）</td><td>用万用表量电池电压，按实际改 <code>DIVIDER_RATIO</code></td></tr><tr><td>烧录后没反应</td><td>没进下载模式 / 线只充电</td><td>按住 BOOT 再烧；换数据线</td></tr><tr><td>名字重启后变回去</td><td>名字没保存成功</td><td>改名后等 1 秒；确认用的是 <code>EDIT</code> 保存而不是直接退出</td></tr></tbody></table>
+<hr>
+<h2 id="sec-50">8. 限制与安全</h2>
+<ul><li><strong>没有加密</strong>：ESP-NOW 广播，同频道、同固件的设备都能收到内容。别传密码、别传隐私。</li><li><strong>共用 2.4GHz</strong>：Wi-Fi、蓝牙、微波炉都会干扰；人多的地方距离会明显变短。</li><li><strong>法规</strong>：2.4GHz 是免许可频段，但发射功率和用途仍受当地规定约束；不要拿它做需要许可的通信。</li><li><strong>锂电池</strong>：必须带保护板；鼓包、发热立即停用；不要边充边放在易燃物上。</li><li><strong>不要用于生命、安防、救援</strong>等关键场景：这是实验性项目，会丢包、会没电。</li><li><strong>两端固件版本要一致</strong>：改协议后记得三块板都重烧。</li></ul>
+<hr>
+<h2 id="sec-51">9. 让网页版 AI 带你学（提示词库）</h2>
+<blockquote><p>你已经不需要&quot;读代码&quot;了。以后可以：<strong>把这份手册 + 一个源码文件</strong>发给网页版 AI， 用下面的提示词让它按你的节奏讲。每次只聊一个小主题，效果最好。</p></blockquote>
+<h3 id="sec-52">9.1 准备工作（3 条）</h3>
+<ol><li>把 <code>docs/用户手册.md</code> 整份发给 AI（或上传文件）。</li><li>需要看代码时，<strong>一次只上传一个文件</strong>：比如 <code>net_link.c</code>，不要一次传整个项目。</li><li>发现 AI 讲错了，直接说&quot;以我发的文件为准，重新看第 X 行&quot;。</li></ol>
+<h3 id="sec-53">9.2 开场提示词（先发这段，再发手册）</h3>
+<p><strong>操作</strong>：新开一个对话，把下面这段和 <code>docs/用户手册.md</code> 一起发过去（或先发这段，再把手册作为附件发出去）。</p>
+<pre><code class="language-text">你是我的嵌入式开发老师，我完全不懂代码。接下来我会给你一份《ESP-NOW 对讲机零基础用户手册》和源码文件。
+
+请遵守这些规则：
+1. 先用 10 行以内说明这个项目是做什么的，然后问我&quot;想从哪一章开始学&quot;。
+2. 讲原理要用生活比喻，每次不超过 15 行，不要一上来贴大段代码。
+3. 每讲完一个小节，用 2 道小问题考我；我答完再继续。
+4. 涉及改代码时，先告诉我&quot;改哪个文件、哪一行、为什么&quot;，等我同意再给完整代码。
+5. 不确定的 API 要直接说&quot;不确定，需要查文档&quot;，不要编造。
+6. 我说&quot;跳过&quot;就跳过，不要重复已经讲过的内容。</code></pre>
+<h3 id="sec-54">9.3 学原理（指定章节）</h3>
+<pre><code class="language-text">请用给初中生讲课的方式，讲手册第 5.4 节&quot;Mesh 中继&quot;。要求：
+- 先用一个生活比喻解释&quot;为什么需要中继&quot;
+- 再用文字画图：S3 → A → B → C，标出每一跳 TTL 怎么变
+- 然后解释&quot;去重&quot;为什么必须存在，举一个如果不去重会出什么错的例子
+- 最后用 3 句话总结，并问我一个问题检查我是否听懂</code></pre>
+<h3 id="sec-55">9.4 读代码（一次一个文件）</h3>
+<pre><code class="language-text">附件是 firmware/esp32s3/main/app_ui.c。请只讲&quot;主界面是怎么搭出来的&quot;：
+从 ui_app_init() 开始，按调用顺序列出 6~10 步，每步一句话 + 行号。
+不要逐行解释，不要贴超过 5 行的代码。
+讲完问我：哪一步最没看懂？</code></pre>
+<h3 id="sec-56">9.5 排障（带上现象和日志）</h3>
+<pre><code class="language-text">现象：&lt;一句话描述，例如&quot;手机网页能打开，但 S3 收不到网页发的字&quot;&gt;
+我的环境：&lt;几块板、距离、刚烧过哪个固件、信道有没有改过&gt;
+已经试过：&lt;你做过哪些操作&gt;
+串口日志（S3 + 8266 各 10 行）：
+&lt;粘贴日志&gt;
+
+请按这个格式回答：
+1) 最可能的 3 个原因，按概率排序，每个都写&quot;怎么验证&quot;
+2) 还需要我提供什么信息
+3) 下一步只做一件事，明确告诉我做哪一件
+不要让我一次改很多地方。</code></pre>
+<h3 id="sec-57">9.6 改代码（最重要的模板）</h3>
+<pre><code class="language-text">我要改一个功能：&lt;一句话需求，例如&quot;把默认节点名改成 WALKIE-01&quot;&gt;
+
+约束：
+- 只改 &lt;文件名&gt;，不要动 components/lvgl 里的第三方库。
+- 先给我完整替换文件，不要只给 diff；开头列出&quot;改了哪几处、为什么&quot;。
+- 不要引入新库；如果确实需要，先停下来告诉我理由。
+- 改完告诉我：怎么编译、怎么烧录、开机后怎么验证成功、怎么回滚（我会先备份）。
+- 如果这个改动会影响协议兼容性（比如改了帧格式），先警告我并说明后果。</code></pre>
+<h3 id="sec-58">9.7 让它出题/复习</h3>
+<pre><code class="language-text">根据手册第 4、5 章出 10 道题：6 道选择、2 道判断、2 道&quot;如果……会怎样&quot;。
+先只出题，不要给答案；我全部答完后再逐题批改并解释。</code></pre>
+<h3 id="sec-59">9.8 让 AI 先写&quot;改动计划&quot;</h3>
+<pre><code class="language-text">我准备改动：&lt;目标&gt;。先不要写代码，给我一份改动清单：
+文件 / 位置（行号）/ 改什么 / 风险 / 怎么验证 / 怎么回滚。
+我确认之后，你再进入代码。</code></pre>
+<h3 id="sec-60">9.9 用 AI 时必须记住的 6 条</h3>
+<ol><li><strong>AI 会编 API</strong>：ESP-IDF 和 LVGL 版本变化大，让它&quot;贴出你引用的函数定义&quot;或&quot;说明在哪个头文件&quot;。</li><li><strong>一次只改一件事</strong>：改完就烧录验证，别攒着一起改。</li><li><strong>改前备份</strong>：把项目文件夹复制一份，或用 git 提交一次。</li><li><strong>以小步验证为准</strong>：先让它改&quot;能编译通过&quot;的最小改动，再加功能。</li><li><strong>以本手册和源码为准</strong>：AI 说&quot;应该这样&quot;时，让它对照文件行号确认。</li><li><strong>上下文太长就新开对话</strong>：把&quot;已经确认的结论&quot;和&quot;当前要解决的问题&quot;重新贴一次。</li></ol>
+<hr>
+<h2 id="sec-61">附录 A 参数速查</h2>
+<table><thead><tr><th>项目</th><th>值</th><th>位置</th></tr></thead><tbody><tr><td>Wi-Fi 信道</td><td>6</td><td><code>net_link.c:33</code>、<code>web_chat.ino:25</code></td></tr><tr><td>广播地址</td><td>FF:FF:FF:FF:FF:FF</td><td>两端代码</td></tr><tr><td>帧头 / 校验</td><td>21 字节 / CRC16-CCITT</td><td><code>docs/PROTOCOL.md</code></td></tr><tr><td>单帧正文上限</td><td>200 字节</td><td><code>net_link.c:37</code></td></tr><tr><td>HELLO 周期 / 离线时间</td><td>3 秒 / 10 秒</td><td><code>net_link.c:39,86</code></td></tr><tr><td>中继跳数 / 去重</td><td>3 跳 / 32 条 30 秒</td><td><code>net_link.c:46-52</code></td></tr><tr><td>中继限速 / 抖动</td><td>20 帧/秒 / 5~25ms</td><td>同上</td></tr><tr><td>语音</td><td>16kHz、20ms、ADPCM 160B/包</td><td><code>voice.c:26-27</code></td></tr><tr><td>画板</td><td>坐标归一化 0~255；每包最多 80 点；约 20 包/秒</td><td><code>web_chat.ino</code>、<code>app_ui.c</code></td></tr><tr><td>S3 文字上限</td><td>48 字符（8266 侧 96）</td><td><code>app_ui.c:242</code>、<code>web_chat.ino:33</code></td></tr><tr><td>节点名上限</td><td>23 字符</td><td>两端</td></tr><tr><td>在线节点上限</td><td>8</td><td><code>net_link.c:85</code></td></tr><tr><td>聊天记录</td><td>40 条</td><td><code>app_ui.c:40</code>、<code>web_chat.ino:34</code></td></tr><tr><td>音量 / 亮度默认</td><td>85% / 70%</td><td><code>es8311.h:28</code>、<code>power.c:30</code></td></tr><tr><td>电池采样 / 分压比</td><td>5 秒 / 2.0</td><td><code>power.c:35-36</code></td></tr></tbody></table>
+<h2 id="sec-62">附录 B 协议速查</h2>
+<pre><code>offset  size  field
+0       2     magic = 0xE5A5（小端，实际字节 A5 E5）
+2       1     ver = 1
+3       1     type: 1=HELLO 2=TEXT 3=PTT 4=VOICE
+4       1     flags: bit0=语音开始 bit1=语音结束 bit2-5=TTL bit6-7=保留
+5       2     seq（小端，发送方每包 +1）
+7       6     src MAC
+13      6     dst MAC（全 FF = 广播）
+19      2     payload 长度（小端）
+21      N     payload（≤200）
+21+N    2     CRC16-CCITT（poly 0x1021，初值 0xFFFF，小端）</code></pre>
+<ul><li>去重键：<code>(src MAC, seq)</code>，窗口 30 秒，容量 32。</li><li>中继：只转发 HELLO / TEXT；转发时 TTL 减 1、重算 CRC，<code>src</code> 和 <code>seq</code> 不变。</li><li>语音：<code>payload = seq(2) + flags(1) + ADPCM数据</code>；<code>flags</code> bit0=START、bit1=END；不中继；S3 侧不对语音去重（实时优先）。</li><li>画板：<code>payload = flags(1) + color(1) + count(1) + count*(x,y)</code>，x/y 归一化到 0~255；color：1=红、2=绿、3=蓝；bit0=笔画开始、bit1=结束、bit2=清空；不参与去重（重复画同一像素无影响），会中继。</li></ul>
+<h2 id="sec-63">附录 C 文件清单</h2>
+<pre><code>ESPNow-WalkieTalkie/
+├─ docs/
+│  ├─ 用户手册.md / .html   ← 你正在看的
+│  ├─ PROTOCOL.md           帧格式、消息类型
+│  ├─ MESH.md               中继算法细节
+│  ├─ HARDWARE.md           引脚、电源
+│  └─ images/ui-main.png     界面示意图（渲染）
+├─ firmware/
+│  ├─ esp32s3/              S3 对讲机（ESP-IDF 工程）
+│  │  ├─ main/              源码（见 6.1）
+│  │  ├─ components/        LVGL、屏幕/触摸驱动
+│  │  ├─ sdkconfig          编译配置
+│  │  └─ partitions.csv     Flash 分区
+│  └─ esp8266/web_chat/     8266 网页节点（Arduino 工程）
+│     ├─ web_chat.ino       逻辑：网页聊天 + 画板同步 + ESP-NOW 中继
+│     ├─ page.h             主页面 HTML/JS（聊天 + 画板）
+│     └─ build/             编译输出（可删）
+├─ tools/                   编译、烧录、串口脚本
+├─ README.md                项目总览
+└─ CHANGELOG.md             版本记录</code></pre>
+<h2 id="sec-64">附录 D 版本与来源</h2>
+<ul><li>项目版本 <strong>v1.0.0</strong>（2026-11-26），MIT License。</li><li>第三方：LVGL 8.4（MIT）、<code>lvgl_esp32_drivers</code>（MIT）、ES8311 驱动（Apache-2.0）。</li><li>本手册由项目源码整理；改动代码后请同步更新对应章节。</li><li>HTML 版由 <code>python tools/build_manual_html.py</code> 生成（改了本 <code>.md</code> 后重新运行即可）。</li></ul>
+</main>
+<footer>
+  本页由 <code>docs/用户手册.md</code> 自动生成：修改 Markdown 后运行
+  <code>python tools/build_manual_html.py</code> 重新生成。<br>
+  项目：ESP-NOW 对讲机 v1.0.0 · MIT License
+</footer>
+<a class="totop" href="#top" title="回到顶部">↑</a>
+</body>
+</html>

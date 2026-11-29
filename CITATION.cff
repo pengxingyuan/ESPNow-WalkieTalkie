@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this project in a class, paper or demo, cite it as below."
+title: "ESP-NOW Walkie-Talkie"
+abstract: "An open-source ESP32-S3 handheld walkie-talkie with PTT voice, text, mesh relay, a phone web bridge, clock sync and passive RF scanning."
+type: software
+authors:
+  - family-names: "Liu"
+    given-names: "Yungui"
+    alias: "pengxingyuan"
+    email: "2396584847@qq.com"
+repository-code: "https://github.com/pengxingyuan/ESPNow-WalkieTalkie"
+url: "https://github.com/pengxingyuan/ESPNow-WalkieTalkie"
+license: MIT
+version: "1.1.0"
+date-released: "2026-11-29"
+keywords:
+  - esp32-s3
+  - esp-now
+  - walkie-talkie
+  - lvgl
+  - mesh-network
+  - open-source-hardware

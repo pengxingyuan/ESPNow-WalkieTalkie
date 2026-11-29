@@ -31,6 +31,18 @@ void net_link_send_text(const char *text);
 /** Send a voice payload (ESP-NOW broadcast) */
 esp_err_t net_link_send_voice(const uint8_t *payload, uint16_t len);
 
+/** Send a drawing-board packet (ESP-NOW broadcast, relayed by mesh) */
+esp_err_t net_link_send_draw(const uint8_t *payload, uint16_t len);
+
+/** Broadcast a FIND ping; peers answer with a pong so the S3 can sample RSSI */
+void net_link_find_ping(void);
+
+/** Broadcast a time-sync epoch to all S3/8266 nodes (mesh relayed) */
+void net_link_send_time(uint32_t epoch);
+
+/** Ask nearby nodes if any of them has a valid clock (mesh relayed) */
+void net_link_send_time_request(void);
+
 /** 立即广播一次 HELLO（配对页“扫描/刷新”用） */
 void net_link_send_hello(void);
 
