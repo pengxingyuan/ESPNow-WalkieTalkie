@@ -61,15 +61,19 @@ BLE 攻击、Sub-GHz 干扰等攻击功能。这个项目的方向是：
 | **ESP32-S3 手持机** | ES3C28P / ES3N28P 2.8" 板：16MB Flash、8MB PSRAM、ILI9341 240×320、FT6x36 触摸、ES8311 codec + PA + 麦克风 |
 | **ESP8266 ×1~2（可选）** | Wemos D1 mini 4MB；USB 供电即可，负责网页聊天 / 画板 / 时间中继 |
 | **电池（可选）** | 3.7V 锂电（必须带保护板）+ TP4054 充电，默认约 300mA |
-| **外壳（可选）** | 3D 打印；当前 UI 已按外壳加大触控热区 |
+| **外壳（可选）** | 3D 打印；[STEP / F3D 源文件](hardware/case/) 已开源，当前 UI 已按外壳加大触控热区 |
 
 完整引脚、电源和音频说明：[docs/HARDWARE.md](docs/HARDWARE.md)。
+
+### 外壳
+
+3D 打印源文件在 [hardware/case/](hardware/case/)：STEP、Fusion 360 F3D、分件渲染和板子尺寸图。页面预览：<https://pengxingyuan.top/flash/#case>。
 
 ## 快速开始
 
 ### 方式 A：网页一键烧录（推荐）
 
-用 **Chrome / Edge 桌面版** 打开烧录页，USB 连上 S3，点 **CONNECT & INSTALL**：
+用 **Chrome / Edge 桌面版** 打开烧录页，USB 连上 S3，点 **连接设备并烧录**：
 
 - 主站烧录页（推荐）：**<https://pengxingyuan.top/flash/>**
 - GitHub Pages 备份：**<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/>**

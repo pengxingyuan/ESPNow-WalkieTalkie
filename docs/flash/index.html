@@ -3,395 +3,654 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ESP-NOW Walkie-Talkie · Web Flasher</title>
-  <meta name="description" content="Flash the ESP-NOW Walkie-Talkie firmware to an ESP32-S3 board directly from Chrome or Edge. No toolchain required.">
-  <meta property="og:title" content="ESP-NOW Walkie-Talkie · Web Flasher">
-  <meta property="og:description" content="One-click ESP32-S3 firmware installer for the open-source ESP-NOW walkie-talkie.">
+  <title>网页烧录 · ESP-NOW 对讲机</title>
+  <meta name="description" content="用 Chrome / Edge 一键烧录 ESP-NOW 对讲机固件（ESP32-S3 + ESP8266），并下载 3D 打印外壳源文件。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="网页烧录 · ESP-NOW 对讲机">
+  <meta property="og:description" content="Chrome / Edge 连 USB，一键写入 ESP32-S3 完整固件。外壳 STEP / F3D 已开源。">
   <meta property="og:image" content="https://pengxingyuan.top/flash/assets/hero.png">
   <meta property="og:url" content="https://pengxingyuan.top/flash/">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://pengxingyuan.top/flash/">
-  <meta name="theme-color" content="#030605">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030605'/%3E%3Cpath d='M18 40V24h8l6 8 6-8h8v16h-6V31l-8 10-8-10v9z' fill='%2339ff14'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171717'/%3E%3Cpath d='M18 40V24h8l6 8 6-8h8v16h-6V31l-8 10-8-10v9z' fill='%2339ff14'/%3E%3C/svg%3E">
   <style>
     :root {
-      --bg: #030605;
-      --panel: #0a100c;
-      --panel-2: #0e1711;
-      --line: #1e3326;
-      --line-2: #2c4a35;
-      --text: #eef4ef;
-      --muted: #9aae9f;
+      --bg: #ffffff;
+      --soft: #f7f8fa;
+      --text: #171717;
+      --muted: #666666;
+      --faint: #858a92;
+      --line: #eceef1;
+      --line-2: #dfe3e8;
       --green: #39ff14;
-      --green-soft: #9dff87;
-      --orange: #ffa500;
-      --pink: #ff4d86;
+      --radius: 14px;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
-      --sans: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
     }
+
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
+      background: var(--bg);
       color: var(--text);
-      background:
-        radial-gradient(900px 500px at 78% 8%, rgba(20, 120, 55, .20), transparent 65%),
-        radial-gradient(500px 300px at 8% 2%, rgba(120, 65, 0, .12), transparent 70%),
-        var(--bg);
       font-family: var(--sans);
-      line-height: 1.65;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
     }
-    body::before {
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; }
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+
+    .wrap { width: min(1120px, calc(100% - 64px)); margin: 0 auto; }
+
+    /* 顶部导航 */
+    .site-header { background: #fff; border-bottom: 1px solid var(--line); }
+    .nav {
+      min-height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -.4px;
+      white-space: nowrap;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 24px;
+      font-size: 14px;
+    }
+    .nav-links a { color: #666; transition: color .2s ease; }
+    .nav-links a:hover { color: #111; }
+    .nav-links a.active { color: #111; font-weight: 700; }
+
+    /* 首屏 */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+      align-items: center;
+      gap: 56px;
+      padding: 72px 0 56px;
+    }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0;
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.4px;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
       content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background-image:
-        linear-gradient(rgba(20, 45, 28, .28) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(20, 45, 28, .28) 1px, transparent 1px);
-      background-size: 44px 44px;
-      mask-image: linear-gradient(to bottom, black, transparent 80%);
-      z-index: -1;
+      width: 6px;
+      height: 6px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(57, 255, 20, .14);
     }
-    a { color: var(--green-soft); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
-    header {
-      border-bottom: 1px solid var(--line);
-      background: rgba(3, 6, 5, .72);
-      backdrop-filter: blur(12px);
-      position: sticky; top: 0; z-index: 20;
+    h1 {
+      margin: 18px 0;
+      font-size: clamp(52px, 7.2vw, 82px);
+      line-height: 1.02;
+      letter-spacing: -3px;
+      font-weight: 700;
     }
-    .nav { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 64px; }
-    .brand { display: flex; align-items: center; gap: 12px; font: 700 13px/1 var(--mono); letter-spacing: .1em; color: var(--text); }
-    .brand-mark { width: 27px; height: 27px; border: 1px solid var(--green); display: grid; place-items: center; color: var(--green); font-size: 13px; box-shadow: 0 0 18px rgba(57,255,20,.18); }
-    .nav-links { display: flex; align-items: center; gap: 20px; font: 12px var(--mono); color: var(--muted); }
-    .lang {
-      appearance: none; border: 1px solid var(--line-2); background: #071009; color: var(--green-soft);
-      padding: 7px 11px; font: 12px var(--mono); cursor: pointer; border-radius: 4px;
+    .lede {
+      max-width: 520px;
+      margin: 0 0 26px;
+      color: var(--muted);
+      font-size: 16px;
     }
-    .lang:hover { border-color: var(--green); }
-    .hero { display: grid; grid-template-columns: 1.18fr .82fr; gap: 56px; align-items: center; padding: 76px 0 68px; }
-    .kicker { display: flex; align-items: center; gap: 10px; font: 12px var(--mono); color: var(--green-soft); letter-spacing: .09em; text-transform: uppercase; }
-    .kicker::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 14px var(--orange); }
-    h1 { margin: 18px 0 18px; font: 700 clamp(42px, 6.3vw, 78px)/.98 var(--mono); letter-spacing: -.055em; }
-    h1 em { color: var(--green); font-style: normal; text-shadow: 0 0 34px rgba(57,255,20,.22); }
-    .lede { max-width: 590px; color: var(--muted); font-size: 16px; margin: 0 0 26px; }
     .lede strong { color: var(--text); font-weight: 600; }
-    .install-box {
-      border: 1px solid var(--line-2); background: linear-gradient(180deg, rgba(17, 31, 21, .9), rgba(6, 12, 8, .92));
-      padding: 18px; border-radius: 10px; max-width: 600px; box-shadow: 0 20px 70px rgba(0,0,0,.35);
+
+    /* 烧录按钮 */
+    .install-card {
+      max-width: 520px;
+      padding: 18px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 14px 40px rgba(20, 25, 35, .06);
     }
-    .install-box esp-web-install-button { display: block; min-height: 46px; }
-    .install-box esp-web-install-button::part(button) { font-family: var(--mono); }
-    .install-hint { margin: 12px 2px 0; color: var(--muted); font-size: 12px; }
-    .install-hint b { color: var(--orange); font-weight: 600; }
-    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
-    .pill { border: 1px solid var(--line); background: #071009; color: var(--muted); font: 11px var(--mono); padding: 6px 9px; border-radius: 4px; }
-    .pill b { color: var(--green-soft); font-weight: 500; }
-    .device-stage { display: grid; place-items: center; min-height: 470px; position: relative; }
-    .device-stage::before {
-      content: ""; position: absolute; width: 330px; height: 330px; border-radius: 50%;
-      background: radial-gradient(circle, rgba(57,255,20,.14), transparent 68%);
-      filter: blur(8px);
+    esp-web-install-button { display: block; }
+    .install-button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 15px 18px;
+      border: 1px solid var(--text);
+      border-radius: 4px;
+      background: var(--text);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s ease, border-color .2s ease, transform .2s ease;
     }
-    .device {
-      position: relative; width: 286px; padding: 22px 22px 30px; border-radius: 27px;
-      background: linear-gradient(145deg, #202623, #111614 45%, #181d1a);
-      border: 1px solid #3a453e;
-      box-shadow: 0 35px 90px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.08), 0 0 60px rgba(57,255,20,.06);
-      transform: rotate(1.2deg);
+    .install-button:hover { background: #333; border-color: #333; }
+    .install-button:active { transform: scale(.995); }
+    .install-button svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .install-hint {
+      margin: 12px 2px 0;
+      color: var(--faint);
+      font-size: 12px;
+      line-height: 1.6;
     }
-    .device::before { content: ""; position: absolute; width: 5px; height: 64px; left: -6px; top: 176px; border-radius: 4px; background: var(--orange); }
-    .device::after { content: ""; position: absolute; width: 4px; height: 42px; left: -5px; top: 250px; border-radius: 3px; background: #4d5a51; }
-    .speaker { width: 72px; height: 6px; margin: 0 auto 15px; border-radius: 5px; background: #050706; border: 1px solid #333c36; }
-    .screen-frame { padding: 8px; border-radius: 9px; background: #020303; border: 1px solid #4a554d; }
-    .screen-frame img { display: block; width: 100%; height: auto; border-radius: 2px; image-rendering: auto; }
-    .device-caption { text-align: center; margin-top: 13px; font: 10px var(--mono); letter-spacing: .08em; color: #718176; }
-    .section { border-top: 1px solid var(--line); padding: 54px 0; }
-    .section-head { display: flex; justify-content: space-between; gap: 24px; align-items: end; margin-bottom: 24px; }
-    .eyebrow { margin: 0 0 7px; font: 11px var(--mono); color: var(--orange); letter-spacing: .12em; text-transform: uppercase; }
-    h2 { margin: 0; font: 700 clamp(24px, 3.2vw, 34px)/1.2 var(--mono); letter-spacing: -.03em; }
-    .section-head p { max-width: 430px; margin: 0; color: var(--muted); font-size: 14px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .card { border: 1px solid var(--line); background: linear-gradient(180deg, rgba(15, 25, 18, .8), rgba(6, 10, 7, .65)); border-radius: 9px; padding: 20px; }
-    .num { font: 12px var(--mono); color: var(--orange); }
-    .card h3 { margin: 9px 0 7px; font: 600 16px var(--mono); }
-    .card p { margin: 0; color: var(--muted); font-size: 13px; }
-    .specs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .spec-list { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
-    .spec { display: flex; justify-content: space-between; gap: 20px; padding: 13px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
-    .spec:last-child { border-bottom: 0; }
-    .spec span { color: var(--muted); }
-    .spec b { font: 500 12px var(--mono); color: var(--text); text-align: right; }
-    .download-box { border: 1px solid var(--line); border-radius: 9px; padding: 20px; background: linear-gradient(145deg, rgba(20, 33, 24, .72), rgba(6, 10, 7, .7)); }
-    .download-box h3 { margin: 0 0 6px; font: 600 18px var(--mono); }
-    .download-box p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
-    .btn { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--green); color: #041005; background: var(--green); padding: 10px 14px; border-radius: 5px; font: 700 12px var(--mono); text-decoration: none; }
-    .btn:hover { background: #65ff4e; text-decoration: none; }
-    .btn.ghost { background: transparent; color: var(--green-soft); border-color: var(--line-2); font-weight: 500; }
-    .btn.ghost:hover { border-color: var(--green); }
-    code, pre { font-family: var(--mono); }
-    pre { margin: 12px 0 0; padding: 14px; border: 1px solid var(--line); background: #050906; border-radius: 7px; overflow: auto; color: #b9d7c2; font-size: 12px; line-height: 1.55; }
-    .checksum { width: 100%; border-collapse: collapse; font-size: 11px; }
-    .checksum th, .checksum td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    .checksum th { color: var(--muted); font: 500 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
-    .checksum td { font-family: var(--mono); color: #c9dbce; overflow-wrap: anywhere; }
-    details { border-bottom: 1px solid var(--line); padding: 15px 0; }
-    details summary { cursor: pointer; font: 500 14px var(--mono); color: var(--text); }
-    details p { color: var(--muted); font-size: 13px; margin: 10px 0 0; max-width: 820px; }
-    .warning { border-left: 2px solid var(--orange); padding: 10px 14px; background: rgba(255,165,0,.05); color: #d8c8a5; font-size: 12px; }
-    footer { border-top: 1px solid var(--line); padding: 28px 0 44px; color: #6f8175; font: 11px var(--mono); }
-    .foot { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-    html[lang="zh-CN"] .en, html[lang="en"] .zh { display: none !important; }
-    @media (max-width: 850px) {
-      .hero { grid-template-columns: 1fr; gap: 34px; padding-top: 48px; }
-      .device-stage { min-height: 430px; }
-      .device { width: 260px; }
-      .grid-3, .specs { grid-template-columns: 1fr; }
+    .install-hint b { color: var(--muted); font-weight: 600; }
+    .install-fallback {
+      margin: 10px 0 0;
+      color: #8a5a00;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .install-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 2px 0;
+      color: var(--faint);
+      font-size: 12px;
+    }
+    .install-links a {
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .install-links a:hover { color: var(--text); }
+
+    .hero-visual {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .screen-card {
+      width: min(270px, 100%);
+      padding: 11px;
+      border-radius: 22px;
+      background: #111;
+      box-shadow: 0 24px 60px rgba(20, 25, 35, .16);
+    }
+    .screen-card::before {
+      content: "";
+      display: block;
+      width: 54px;
+      height: 5px;
+      margin: 0 auto 9px;
+      border-radius: 4px;
+      background: #2b2f2d;
+    }
+    .screen-card img { display: block; width: 100%; height: auto; border-radius: 7px; }
+    .screen-caption {
+      color: var(--faint);
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+    }
+
+    /* 三步 */
+    .flow {
+      width: min(1120px, calc(100% - 64px));
+      margin: 0 auto;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--line);
+    }
+    .flow li {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 18px 24px;
+      border-right: 1px solid var(--line);
+      font-size: 14px;
+    }
+    .flow li:last-child { border-right: 0; }
+    .flow b {
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+    }
+
+    /* 通用分区 */
+    .section {
+      width: min(1120px, calc(100% - 64px));
+      margin: 0 auto;
+      padding: 64px 0;
+      border-top: 1px solid var(--line);
+    }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 32px;
+      margin-bottom: 26px;
+    }
+    .section-head h2 {
+      margin: 10px 0 0;
+      font-size: clamp(28px, 3.6vw, 38px);
+      line-height: 1.2;
+      letter-spacing: -1.2px;
+    }
+    .section-head > p {
+      max-width: 420px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      text-align: right;
+    }
+
+    /* 固件下载 */
+    .files {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .file-card {
+      display: flex;
+      flex-direction: column;
+      padding: 24px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+    .file-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--line-2);
+      box-shadow: 0 10px 30px rgba(20, 25, 35, .06);
+    }
+    .file-kicker {
+      margin: 0 0 8px;
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+    }
+    .file-card h3 { margin: 0; font-size: 20px; letter-spacing: -.4px; }
+    .file-card p { flex: 1; margin: 6px 0 22px; color: var(--muted); font-size: 14px; }
+    .file-action {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .file-action span { color: var(--faint); font-size: 12px; font-weight: 400; }
+    .file-action:hover { color: #000; }
+
+    /* 折叠内容 */
+    .details-list { margin-top: 22px; border-top: 1px solid var(--line); }
+    details { border-bottom: 1px solid var(--line); }
+    details summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      list-style: none;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after {
+      content: "+";
+      color: var(--faint);
+      font-size: 18px;
+      font-weight: 400;
+      line-height: 1;
+    }
+    details[open] summary::after { content: "−"; }
+    .details-body { padding: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .details-body p { margin: 10px 0 0; }
+    pre {
+      margin: 12px 0 0;
+      padding: 14px 16px;
+      overflow: auto;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: #333;
+      font: 12px/1.65 var(--mono);
+    }
+    pre code { font-family: inherit; }
+    .note {
+      margin: 12px 0 0;
+      padding: 10px 12px;
+      background: #fffaf2;
+      border-left: 2px solid #ffb347;
+      color: #8a5a00;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .fine {
+      margin: 12px 0 0;
+      color: var(--faint);
+      font-size: 11px;
+      line-height: 1.7;
+      word-break: break-all;
+    }
+    .fine code { color: var(--muted); font-family: var(--mono); }
+
+    /* 外壳 */
+    .case {
+      display: grid;
+      grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+      align-items: center;
+      gap: 48px;
+    }
+    .case-figure {
+      margin: 0;
+      padding: 22px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+    .case-figure img { display: block; width: 100%; height: auto; }
+    .case-figure figcaption {
+      margin-top: 12px;
+      color: var(--faint);
+      font-size: 11px;
+      text-align: center;
+      letter-spacing: .4px;
+    }
+    .case-copy h3 { margin: 0 0 10px; font-size: 24px; letter-spacing: -.6px; }
+    .case-copy > p { max-width: 560px; margin: 0 0 20px; color: var(--muted); font-size: 15px; }
+    .case-files { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .file-btn {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #fff;
+      border: 1px solid var(--line-2);
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background .2s ease, border-color .2s ease, color .2s ease;
+    }
+    .file-btn small { color: var(--faint); font-size: 11px; font-weight: 400; }
+    .file-btn:hover { background: var(--text); border-color: var(--text); color: #fff; }
+    .file-btn:hover small { color: #bdbdbd; }
+    .case-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .case-link:hover { color: var(--text); }
+
+    /* 排错 */
+    .help-list { border-top: 1px solid var(--line); }
+    .help-footer { margin-top: 20px; color: var(--faint); font-size: 13px; }
+    .help-footer a {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* 页脚 */
+    .site-footer { margin-top: 24px; border-top: 1px solid var(--line); }
+    .foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 26px 0 36px;
+      color: var(--faint);
+      font-size: 12px;
+    }
+    .foot a { color: var(--muted); }
+    .foot a:hover { color: var(--text); }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; gap: 38px; padding: 56px 0 44px; }
+      .hero-visual { align-items: flex-start; }
+      .case { grid-template-columns: 1fr; gap: 28px; }
+    }
+
+    @media (max-width: 640px) {
+      .wrap,
+      .flow,
+      .section { width: calc(100% - 32px); }
+      .nav {
+        min-height: 0;
+        padding: 18px 0;
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .nav-links { gap: 16px; font-size: 13px; }
+      .hero { padding: 40px 0 36px; }
+      h1 { font-size: 50px; letter-spacing: -2px; }
+      .install-card { padding: 14px; }
+      .flow li { gap: 8px; padding: 14px 12px; font-size: 13px; }
+      .section { padding: 48px 0; }
       .section-head { display: block; }
-      .section-head p { margin-top: 10px; }
-      .nav-links a:not(.github-link) { display: none; }
+      .section-head > p { margin-top: 10px; text-align: left; }
+      .files { grid-template-columns: 1fr; }
+      .file-card { padding: 20px; }
+      .case-figure { padding: 14px; }
+      .foot { display: block; }
+      .foot span { display: block; margin-top: 8px; }
     }
-    @media (max-width: 520px) {
-      .wrap { width: min(100% - 28px, 1120px); }
-      h1 { font-size: 41px; }
-      .install-box { padding: 14px; }
-      .device-stage { transform: scale(.92); margin: -12px 0; }
+
+    @media (max-width: 380px) {
+      .flow li { gap: 6px; padding: 12px 8px; font-size: 12px; }
+      .flow b { font-size: 10px; letter-spacing: 1px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
     }
   </style>
 </head>
 <body>
-  <header>
+  <header class="site-header">
     <div class="wrap nav">
-      <a class="brand" href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie" aria-label="GitHub repository">
-        <span class="brand-mark">W</span>
-        <span>ESP-NOW / WT</span>
-      </a>
-      <div class="nav-links">
-        <a href="https://pengxingyuan.top/" class="zh">← 主站</a>
-        <a href="https://pengxingyuan.top/" class="en">← HOME</a>
-        <a href="https://www.bilibili.com/video/BV1da1LzvEGJ/" target="_blank" rel="noopener" class="zh">实测视频</a>
-        <a href="https://www.bilibili.com/video/BV1da1LzvEGJ/" target="_blank" rel="noopener" class="en">DEMO</a>
-        <a class="github-link" href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie">GITHUB ↗</a>
-        <a href="#manual" class="zh">手动烧录</a>
-        <a href="#manual" class="en">MANUAL</a>
-        <a href="#help" class="zh">排错</a>
-        <a href="#help" class="en">HELP</a>
-        <button class="lang" id="lang" type="button">EN</button>
-      </div>
+      <a class="brand" href="https://pengxingyuan.top/">Pengxingyuan.</a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="https://pengxingyuan.top/">← 主站</a>
+        <a href="#case">外壳</a>
+        <a class="active" href="./" aria-current="page">烧录</a>
+        <a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
     </div>
   </header>
 
-  <main>
+  <main id="main">
     <section class="wrap hero">
       <div>
-        <div class="kicker">WEB FLASHER · v1.1.0</div>
-        <h1 class="zh">把固件<br><em>烧进对讲机</em></h1>
-        <h1 class="en">FLASH THE<br><em>WALKIE-TALKIE</em></h1>
-        <p class="lede zh">不用安装 ESP-IDF。用 <strong>Chrome / Edge</strong> 连 USB，点一下就能烧录 ESP32-S3 完整固件（bootloader + 分区表 + 应用）。</p>
-        <p class="lede en">No toolchain. Connect USB, open this page in <strong>Chrome / Edge</strong>, and install the complete ESP32-S3 image (bootloader + partition table + app) in one click.</p>
+        <p class="eyebrow">ESP-NOW WALKIE-TALKIE · v1.1.0</p>
+        <h1>网页烧录</h1>
+        <p class="lede">ESP32-S3 对讲机 · 用 <strong>Chrome / Edge</strong> 连 USB，一键写入完整固件。不用装 ESP-IDF。</p>
 
-        <div class="install-box">
+        <div class="install-card">
           <esp-web-install-button manifest="manifest.json">
-            <button slot="activate" class="btn" type="button">
-              <span class="zh">连接设备并烧录</span><span class="en">CONNECT &amp; INSTALL</span>
+            <button slot="activate" class="install-button" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+              </svg>
+              连接设备并烧录
             </button>
-            <span slot="unsupported" class="install-hint">
-              <span class="zh">当前浏览器不支持 Web Serial。请用桌面版 Chrome / Edge，或看下面的手动烧录。</span>
-              <span class="en">Web Serial is unavailable. Use desktop Chrome / Edge, or follow the manual flash steps below.</span>
-            </span>
-            <span slot="not-allowed" class="install-hint">
-              <span class="zh">浏览器拒绝了串口权限。请允许串口访问后重试。</span>
-              <span class="en">Serial permission was blocked. Allow serial access and retry.</span>
-            </span>
+            <span slot="unsupported" class="install-fallback">当前浏览器不支持 Web Serial。请用桌面版 Chrome / Edge。</span>
+            <span slot="not-allowed" class="install-fallback">串口权限被拒绝，请允许后重试。</span>
           </esp-web-install-button>
-          <p class="install-hint zh">需要 <b>USB 数据线</b>（不是纯充电线）、桌面版浏览器，以及 16MB Flash 的 ESP32-S3 板。烧录会清空 NVS 中的节点名/时间设置。</p>
-          <p class="install-hint en">Requires a <b>USB data cable</b>, a desktop browser, and a 16MB-flash ESP32-S3 board. This erases NVS settings such as node name and time.</p>
-          <p class="install-hint">
-            <a href="firmware/walkie-talkie-esp32s3-v1.1.0-merged.bin" download>
-              <span class="zh">直接下载 S3 完整镜像</span><span class="en">Download the S3 merged image</span>
-            </a>
-            <span> · </span>
-            <a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie/blob/main/docs/FLASHING.md" target="_blank" rel="noopener">
-              <span class="zh">烧录文档</span><span class="en">Flashing docs</span>
-            </a>
+
+          <p class="install-hint">需要 <b>USB 数据线</b>（不是充电线）和 16MB Flash 的 ESP32-S3。烧录会清空节点名与时间设置。</p>
+          <p class="install-links">
+            <a href="#manual">手动烧录</a><span>·</span>
+            <a href="#files">下载镜像</a><span>·</span>
+            <a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie/blob/main/docs/FLASHING.md" target="_blank" rel="noopener">烧录文档</a>
           </p>
         </div>
-
-        <div class="meta-row">
-          <span class="pill"><b>ESP32-S3</b> · 16MB</span>
-          <span class="pill"><b>v1.1.0</b> · merged</span>
-          <span class="pill"><b>NO ROUTER</b> · 2.4 GHz</span>
-          <span class="pill"><b>MIT</b> · open source</span>
-        </div>
       </div>
 
-      <div class="device-stage" aria-label="Device preview">
-        <div class="device">
-          <div class="speaker"></div>
-          <div class="screen-frame">
-            <img src="assets/screen-main.png" width="240" height="320" alt="ESP-NOW walkie-talkie UI">
-          </div>
-          <div class="device-caption">240 × 320 · CH 6 · ESP-NOW</div>
+      <div class="hero-visual">
+        <div class="screen-card">
+          <img src="assets/screen-main.png" width="240" height="320" alt="ESP-NOW 对讲机主界面">
         </div>
+        <span class="screen-caption">240 × 320 · CH 6 · ESP-NOW</span>
       </div>
     </section>
 
-    <section class="wrap section">
+    <ol class="flow" aria-label="烧录步骤">
+      <li><b>01</b> 插数据线</li>
+      <li><b>02</b> 选串口</li>
+      <li><b>03</b> 等重启</li>
+    </ol>
+
+    <section class="section" id="files">
       <div class="section-head">
         <div>
-          <p class="eyebrow">01 / FLASH</p>
-          <h2 class="zh">三步完成</h2>
-          <h2 class="en">THREE STEPS</h2>
+          <p class="eyebrow">FILES</p>
+          <h2>固件下载</h2>
         </div>
-        <p class="zh">第一次烧录建议先备份原来的固件；之后升级可以直接重复这一步。</p>
-        <p class="en">Back up the original firmware on first install. Repeating these steps is enough for later upgrades.</p>
-      </div>
-      <div class="grid-3">
-        <div class="card">
-          <div class="num">01</div>
-          <h3 class="zh">插上数据线</h3>
-          <h3 class="en">PLUG IN USB</h3>
-          <p class="zh">用能传数据的 USB-C 线连接板子和电脑。只充电的线不会出现串口。</p>
-          <p class="en">Use a USB-C data cable. Charge-only cables never expose a serial port.</p>
-        </div>
-        <div class="card">
-          <div class="num">02</div>
-          <h3 class="zh">选择串口</h3>
-          <h3 class="en">PICK THE PORT</h3>
-          <p class="zh">点上面的按钮，浏览器会弹出串口列表。选新出现的那个（Windows 通常是 COMx）。</p>
-          <p class="en">Click install and choose the newly listed port (often COMx on Windows).</p>
-        </div>
-        <div class="card">
-          <div class="num">03</div>
-          <h3 class="zh">等待重启</h3>
-          <h3 class="en">WAIT FOR REBOOT</h3>
-          <p class="zh">进度到 100% 后板子自动重启，出现像素风开机画面就成功了。</p>
-          <p class="en">At 100% the board reboots. The pixel-art boot screen means success.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="wrap section" id="manual">
-      <div class="section-head">
-        <div>
-          <p class="eyebrow">02 / DETAILS</p>
-          <h2 class="zh">兼容性与手动烧录</h2>
-          <h2 class="en">COMPATIBILITY &amp; MANUAL FLASH</h2>
-        </div>
-        <p class="zh">如果网页烧录不可用，可以用 esptool 写同一个 merged 镜像；ESP8266 节点单独烧录。</p>
-        <p class="en">If Web Serial is unavailable, write the same merged image with esptool. The ESP8266 node is flashed separately.</p>
+        <p>S3 刷完整镜像；8266 是可选的网页节点。</p>
       </div>
 
-      <div class="specs">
-        <div class="spec-list">
-          <div class="spec"><span class="zh">主控板</span><span class="en">Board</span><b>ES3C28P / ES3N28P</b></div>
-          <div class="spec"><span class="zh">芯片</span><span class="en">Chip</span><b>ESP32-S3 · 16MB flash · 8MB PSRAM</b></div>
-          <div class="spec"><span class="zh">屏幕 / 触摸</span><span class="en">Display / touch</span><b>ILI9341 240×320 · FT6x36</b></div>
-          <div class="spec"><span class="zh">音频</span><span class="en">Audio</span><b>ES8311 + PA + microphone</b></div>
-          <div class="spec"><span class="zh">网页烧录</span><span class="en">Web install</span><b>Chrome / Edge desktop</b></div>
-          <div class="spec"><span class="zh">固件版本</span><span class="en">Firmware</span><b>v1.1.0 · merged @ 0x0</b></div>
-        </div>
-
-        <div class="download-box">
-          <h3>ESP8266 WEB NODE</h3>
-          <p class="zh">Wemos D1 mini（4MB）。网页聊天、画板、时间中继；不参与语音。</p>
-          <p class="en">Wemos D1 mini (4MB). Web chat, drawing and time relay; no voice.</p>
-          <a class="btn" href="firmware/esp8266-web_chat-v1.1.0.bin" download>
-            <span class="zh">下载 8266 固件</span><span class="en">DOWNLOAD 8266 BIN</span>
+      <div class="files">
+        <article class="file-card">
+          <p class="file-kicker">ESP32-S3 · 1.6 MB</p>
+          <h3>完整镜像</h3>
+          <p>含 bootloader、分区表和应用，写入地址 0x0。</p>
+          <a class="file-action" href="firmware/walkie-talkie-esp32s3-v1.1.0-merged.bin" download>
+            下载 .bin <span>1,652,128 B ↓</span>
           </a>
-          <a class="btn ghost" href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie" target="_blank" rel="noopener">GITHUB ↗</a>
-        </div>
+        </article>
+
+        <article class="file-card">
+          <p class="file-kicker">ESP8266 · 330 KB · 可选</p>
+          <h3>网页节点</h3>
+          <p>网页聊天、画板和时钟中继；不参与语音。</p>
+          <a class="file-action" href="firmware/esp8266-web_chat-v1.1.0.bin" download>
+            下载 .bin <span>330,160 B ↓</span>
+          </a>
+        </article>
       </div>
 
-      <pre><code># ESP32-S3: write the merged image at 0x0
+      <div class="details-list">
+        <details id="manual">
+          <summary>手动烧录 / esptool</summary>
+          <div class="details-body">
+            <pre><code># ESP32-S3：完整镜像写到 0x0
 esptool.py --chip esp32s3 --port COMx --baud 460800 \
   write_flash 0x0 walkie-talkie-esp32s3-v1.1.0-merged.bin
 
-# ESP8266: write the web-chat image at 0x0
+# ESP8266：可选网页节点
 esptool.py --chip esp8266 --port COMx --baud 460800 \
   write_flash 0x0 esp8266-web_chat-v1.1.0.bin</code></pre>
-
-      <p class="warning zh">烧录会覆盖板子上的原有固件和 NVS 设置。第一次操作前请确认板子型号；不要给 5V 逻辑或非 ESP32-S3 的板子刷这个镜像。</p>
-      <p class="warning en">Flashing overwrites the existing firmware and NVS settings. Confirm the board model first; do not flash this image to 5V-logic or non-ESP32-S3 boards.</p>
-
-      <table class="checksum">
-        <thead><tr><th>SHA-256</th><th>File</th></tr></thead>
-        <tbody>
-          <tr><td>f905136652f4f03e2d39bd63325bc9ec77cb43081e4e8984e4d94affee803b7d6</td><td>walkie-talkie-esp32s3-v1.1.0-merged.bin</td></tr>
-          <tr><td>03ed7762c94f0fdd69f190b1ff56dc1fb376b060142fa0acf2ce425d2b048009</td><td>esp8266-web_chat-v1.1.0.bin</td></tr>
-        </tbody>
-      </table>
+            <p class="note">烧录会覆盖原有固件和 NVS。只适用于 16MB Flash 的 ESP32-S3；不要刷 5V 逻辑或非 S3 板。</p>
+            <p class="fine">
+              SHA-256<br>
+              <code>f905136652f4f03e2d39bd63325bc9ec77cb43081e4e8984e4d94affee803b7d6</code> · S3<br>
+              <code>03ed7762c94f0fdd69f190b1ff56dc1fb376b060142fa0acf2ce425d2b048009</code> · 8266
+            </p>
+          </div>
+        </details>
+      </div>
     </section>
 
-    <section class="wrap section" id="help">
+    <section class="section" id="case">
       <div class="section-head">
         <div>
-          <p class="eyebrow">03 / HELP</p>
-          <h2 class="zh">烧录失败对照表</h2>
-          <h2 class="en">TROUBLESHOOTING</h2>
+          <p class="eyebrow">HARDWARE</p>
+          <h2>3D 打印外壳</h2>
         </div>
-        <p class="zh">先换线、换 USB 口、关掉串口助手，再试一次。</p>
-        <p class="en">Try another cable and USB port, close serial monitors, then retry.</p>
+        <p>源文件已开源，可按自己的板子和工艺修改。</p>
       </div>
 
-      <details open>
-        <summary class="zh">浏览器没有弹出串口列表</summary>
-        <summary class="en">NO SERIAL PORT APPEARS</summary>
-        <p class="zh">确认是数据线；换一个 USB 口；Windows 设备管理器里应出现 USB-SERIAL CH340 或 CP210x。如果装了驱动仍没有，按住 BOOT 再点 RESET 进入下载模式。</p>
-        <p class="en">Use a data cable and another USB port. Windows Device Manager should show USB-SERIAL CH340 or CP210x. If not, hold BOOT, tap RESET, then retry.</p>
-      </details>
-      <details>
-        <summary class="zh">卡在 “Connecting” 或进度不动</summary>
-        <summary class="en">STUCK AT CONNECTING</summary>
-        <p class="zh">关掉 Arduino IDE、PlatformIO、串口助手等占用串口的程序；换 460800 以下波特率；按一下板子 RESET 再重试。</p>
-        <p class="en">Close Arduino IDE, PlatformIO, serial monitors and anything else using the port. Lower the baud rate, tap RESET, and retry.</p>
-      </details>
-      <details>
-        <summary class="zh">烧完一直重启 / 黑屏</summary>
-        <summary class="en">BOOT LOOP OR BLACK SCREEN</summary>
-        <p class="zh">确认板子是 16MB Flash 的 ESP32-S3；用网页烧录时选择 “Erase device” 重新写完整镜像。仍不行就用手动 esptool 命令。</p>
-        <p class="en">Confirm a 16MB ESP32-S3 board. Reinstall with “Erase device” enabled, or use the manual esptool command.</p>
-      </details>
-      <details>
-        <summary class="zh">8266 也要网页烧录吗</summary>
-        <summary class="en">CAN I WEB-FLASH THE 8266 TOO?</summary>
-        <p class="zh">这个页面只提供 S3 一键烧录。8266 请下载 bin 后用 esptool 写 0x0；它是可选节点，不接也能用 S3 对讲。</p>
-        <p class="en">This page installs the S3 only. Download the 8266 bin and write it at 0x0 with esptool. The 8266 is optional; S3-to-S3 works without it.</p>
-      </details>
-      <details>
-        <summary class="zh">这个固件能做 Wi-Fi 攻击吗</summary>
-        <summary class="en">DOES THIS FIRMWARE DO WI-FI ATTACKS?</summary>
-        <p class="zh">不能。RF SCAN 只做被动 2.4GHz 扫描和管理帧统计，不发送 deauth、beacon flood、钓鱼门户或握手抓包。这个项目是通信工具，不是攻击工具。</p>
-        <p class="en">No. RF SCAN is passive 2.4GHz scanning and management-frame statistics only. It does not transmit deauth, beacon floods, captive portals or handshake captures. This is a communication tool, not an attack tool.</p>
-      </details>
+      <div class="case">
+        <figure class="case-figure">
+          <img src="assets/case.png" width="990" height="600" alt="3D 打印外壳分件渲染：前框、扬声器面板、固定板和壳体">
+          <figcaption>分件渲染 · 前框 / 扬声器面板 / 固定板 / 壳体</figcaption>
+        </figure>
+
+        <div class="case-copy">
+          <h3>适配 2.8 寸 S3 板</h3>
+          <p>ES3C28P / ES3N28P。STEP 通用格式，F3D 保留 Fusion 360 特征树；五金按实物配。</p>
+          <div class="case-files">
+            <a class="file-btn" href="https://raw.githubusercontent.com/pengxingyuan/ESPNow-WalkieTalkie/main/hardware/case/walkie-talkie-case.step">STEP <small>2.4 MB ↓</small></a>
+            <a class="file-btn" href="https://raw.githubusercontent.com/pengxingyuan/ESPNow-WalkieTalkie/main/hardware/case/walkie-talkie-case.f3d">F3D <small>5.8 MB ↓</small></a>
+            <a class="file-btn" href="https://raw.githubusercontent.com/pengxingyuan/ESPNow-WalkieTalkie/main/hardware/case/board-dimensions.png">尺寸图 <small>PNG ↓</small></a>
+          </div>
+          <a class="case-link" href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie/tree/main/hardware/case" target="_blank" rel="noopener">在 GitHub 查看 →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="help">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">HELP</p>
+          <h2>烧录排错</h2>
+        </div>
+        <p>先换线、换 USB 口、关掉串口助手，再试一次。</p>
+      </div>
+
+      <div class="help-list details-list">
+        <details>
+          <summary>浏览器没有串口</summary>
+          <div class="details-body">
+            <p>换一根数据线和一个 USB 口；Windows 设备管理器里应出现 CH340 或 CP210x。仍没有就按住 BOOT 再点 RESET。</p>
+          </div>
+        </details>
+        <details>
+          <summary>卡在 Connecting</summary>
+          <div class="details-body">
+            <p>关掉串口助手、Arduino IDE、PlatformIO 等占用串口的程序；按一下板子 RESET 再试。</p>
+          </div>
+        </details>
+        <details>
+          <summary>烧完黑屏或一直重启</summary>
+          <div class="details-body">
+            <p>确认是 16MB Flash 的 ESP32-S3；重新烧录完整镜像并勾选 Erase。</p>
+          </div>
+        </details>
+      </div>
+
+      <p class="help-footer">还是不行？<a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie/issues" target="_blank" rel="noopener">到 GitHub 开 Issue ↗</a></p>
     </section>
   </main>
 
-  <footer>
+  <footer class="site-footer">
     <div class="wrap foot">
-      <span>ESP-NOW WALKIE-TALKIE · v1.1.0 · MIT</span>
-      <span><a href="https://pengxingyuan.top/">PENGXINGYUAN.TOP</a> · <a href="https://www.bilibili.com/video/BV1da1LzvEGJ/">BILIBILI DEMO</a> · <a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie">SOURCE</a> · <a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie/blob/main/docs/FLASHING.md">FLASHING DOC</a></span>
+      <span>© 2026 PENGXINGYUAN · ESP-NOW 对讲机 · MIT</span>
+      <span>
+        <a href="https://pengxingyuan.top/">主站</a> ·
+        <a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="https://www.bilibili.com/video/BV1da1LzvEGJ/" target="_blank" rel="noopener">B站实测</a> ·
+        <a href="https://github.com/pengxingyuan/ESPNow-WalkieTalkie/blob/main/docs/FLASHING.md" target="_blank" rel="noopener">烧录文档</a>
+      </span>
     </div>
   </footer>
 
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
-  <script>
-    (function () {
-      var root = document.documentElement;
-      var btn = document.getElementById('lang');
-      var saved = null;
-      try { saved = localStorage.getItem('wt-lang'); } catch (e) {}
-      function apply(lang) {
-        root.lang = lang;
-        btn.textContent = lang === 'zh-CN' ? 'EN' : '中文';
-        try { localStorage.setItem('wt-lang', lang); } catch (e) {}
-      }
-      apply(saved === 'en' ? 'en' : 'zh-CN');
-      btn.addEventListener('click', function () {
-        apply(root.lang === 'zh-CN' ? 'en' : 'zh-CN');
-      });
-    })();
-  </script>
 </body>
 </html>

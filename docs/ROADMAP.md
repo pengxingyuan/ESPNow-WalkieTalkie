@@ -10,6 +10,7 @@
 - [x] 网页烧录页（ESP Web Tools）
 - [x] Issue / PR 模板、贡献指南、安全说明
 - [x] 渲染版 hero / OG 图
+- [x] 3D 打印外壳 STEP / F3D 开源（`hardware/case/`）
 - [ ] 真实照片、演示视频
 - [ ] 主站 `/flash/` 上线
 - [ ] GitHub Release 附件、仓库 topics / description
@@ -39,12 +40,13 @@
 ## v2.0 — 硬件重做
 
 - [ ] 自定义 PCB：S3 + ES8311 + PA + 麦克风 + 电池管理 + RGB + 天线座
-- [ ] 3D 打印外壳：可换面板、挂绳孔、实体 PTT、音量旋钮
+- [x] 基础分件外壳：STEP / F3D 已开源（`hardware/case/`）
+- [ ] 外壳迭代：可换面板、挂绳孔、实体 PTT、音量旋钮
 - [ ] 外置天线：SMA / IPEX，改善人体遮挡
 - [ ] 更大的麦克风开孔和更好的声学结构
 - [ ] USB-C 一线烧录 / 充电
 - [ ] 可选 LoRa 模块：长文本 / 位置 / 遥测（不是语音）
-- [ ] 生产文件：BOM、Gerber、坐标、外壳 STL/STEP
+- [ ] 生产文件：BOM、Gerber、坐标；外壳 STEP 已有
 - [ ] 小批量试产和 CE/FCC 预检（如对外销售）
 
 ## 社区和生态

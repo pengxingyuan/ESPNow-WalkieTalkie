@@ -7,11 +7,13 @@
 
 ```
 flash/
-  index.html      页面（中/英切换）
+  index.html      页面
   manifest.json   ESP Web Tools 清单
-  assets/         hero 图和屏幕图
+  assets/         屏幕图、外壳渲染图、hero 图
   firmware/       merged 镜像 + 8266 镜像
 ```
+
+外壳源文件在仓库的 [`hardware/case/`](../../hardware/case/)，页面直接链接到 GitHub 原文件。
 
 ## 部署
 

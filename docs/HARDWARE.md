@@ -69,6 +69,12 @@
 - 充电：TP4054，默认约 300mA（4000mAh 约 14~17 小时）
 - 可用 5V/1A 以上充电器；注意 JP1 极性
 
+## 外壳
+
+- 源文件：[`hardware/case/`](../hardware/case/)（STEP / Fusion 360 F3D / 分件渲染 / 板子尺寸图）
+- 分件：前框、扬声器面板、内部固定板、壳体
+- 适配 ES3C28P / ES3N28P 2.8 寸板；螺丝、铜柱、按键等五金按实物配
+
 ## ESP8266 节点
 
 - Wemos D1 mini（4MB Flash，FT232 串口）

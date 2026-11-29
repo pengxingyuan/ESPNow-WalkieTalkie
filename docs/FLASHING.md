@@ -10,7 +10,7 @@
 
 1. 用 **Chrome 或 Edge 桌面版** 打开烧录页。
 2. 用 **USB 数据线** 连接 ESP32-S3。
-3. 点 **CONNECT & INSTALL**，在串口列表里选择新出现的端口。
+3. 点 **连接设备并烧录**，在串口列表里选择新出现的端口。
 4. 等待进度到 100%，板子自动重启，出现像素风开机画面。
 
 烧录页位置：
@@ -19,6 +19,7 @@
 - GitHub Pages 备份：**<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/>**
 - 仓库内：`docs/flash/index.html`
 - 主站部署目录：网站根目录的 `/flash/`
+- 3D 外壳：`hardware/case/`（STEP / F3D / 尺寸图）
 
 > Web Serial 需要 **HTTPS**（或 `localhost`）。直接双击 `index.html` 用 `file://` 打开，浏览器通常不会给串口权限。
 
@@ -26,7 +27,7 @@
 
 1. Open the flasher page in **desktop Chrome or Edge**.
 2. Connect the ESP32-S3 with a **USB data cable**.
-3. Click **CONNECT & INSTALL** and pick the newly listed serial port.
+3. Click **Connect & install** and pick the newly listed serial port.
 4. Wait for 100%; the board reboots into the pixel-art boot screen.
 
 The page lives at `docs/flash/index.html`. Once deployed, use `https://<your-domain>/flash/`.
@@ -135,6 +136,8 @@ Get-FileHash .\walkie-talkie-esp32s3-v1.1.0-merged.bin -Algorithm SHA256
     walkie-talkie-esp32s3-v1.1.0-merged.bin
     esp8266-web_chat-v1.1.0.bin
 ```
+
+外壳 STEP / F3D 不在 `flash/` 里，页面直接链接 GitHub 的 `hardware/case/`，不需要上传到主站。
 
 要求：
 

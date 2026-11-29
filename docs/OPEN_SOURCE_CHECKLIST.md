@@ -15,7 +15,7 @@
 | **仓库 topics** | 建议：`esp32-s3` `esp-now` `walkie-talkie` `lvgl` `mesh-network` `espressif` `open-source-hardware` `ptt` | 必须 |
 | **联系方式** | 公开邮箱/QQ群/Discord；至少保留 GitHub Issues | 加分 |
 | **是否接受赞助** | 爱发电/GitHub Sponsors/Ko-fi；没有就不加 | 加分 |
-| **3D 外壳/PCB 文件** | STL/STEP/Gerber；没有就写“外壳开发中” | 加分 |
+| **3D 外壳/PCB 文件** | 外壳 STEP / F3D 已放在 `hardware/case/`；PCB 仍在规划中 | 完成 |
 
 ## 二、我已经准备好的
 
@@ -25,6 +25,7 @@
 - [x] `CHANGELOG.md` / `docs/ROADMAP.md` / `docs/PHOTOS.md`
 - [x] `docs/FLASHING.md` 和 `docs/flash/` 网页烧录页
 - [x] v1.1.0 S3 / 8266 固件、merged 镜像、SHA-256
+- [x] 3D 打印外壳 STEP / F3D / 分件渲染 / 板子尺寸图（`hardware/case/`）
 - [x] GitHub Issue / PR 模板
 - [x] hero / OG 渲染图（可先顶着用，实拍后替换）
 

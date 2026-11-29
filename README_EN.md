@@ -62,15 +62,19 @@ The goal is simple:
 | **ESP32-S3 handheld** | ES3C28P / ES3N28P 2.8" board: 16 MB flash, 8 MB PSRAM, ILI9341 240×320, FT6x36 touch, ES8311 codec + PA + mic |
 | **ESP8266 ×1–2 (optional)** | Wemos D1 mini, 4 MB; USB powered; web chat / drawing / time relay |
 | **Battery (optional)** | 3.7 V Li-ion with protection board + TP4054 charger, ~300 mA default |
-| **Case (optional)** | 3D printed; current UI already uses larger touch targets for a case |
+| **Case (optional)** | 3D printed; [STEP / F3D sources](hardware/case/) are open; current UI already uses larger touch targets for a case |
 
 Full pinout, power and audio details: [docs/HARDWARE.md](docs/HARDWARE.md).
+
+### Case
+
+3D-printable sources live in [hardware/case/](hardware/case/): STEP, Fusion 360 F3D, exploded render and board dimensions. Preview: <https://pengxingyuan.top/flash/#case>.
 
 ## Quick start
 
 ### A. One-click web flash (recommended)
 
-Open the flasher in **desktop Chrome or Edge**, connect the S3 over USB, click **CONNECT & INSTALL**:
+Open the flasher in **desktop Chrome or Edge**, connect the S3 over USB, click **Connect & install**:
 
 - Main site flasher (recommended): **<https://pengxingyuan.top/flash/>**
 - GitHub Pages mirror: **<https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/>**
