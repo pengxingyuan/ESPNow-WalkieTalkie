@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.1.0-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -15,13 +15,34 @@
 
 > 上图是渲染图，不是实物照片。真实照片的拍摄清单见 [docs/PHOTOS.md](docs/PHOTOS.md)。
 
-## 实测视频
+## 演示视频
 
-[![ESP-NOW 对讲机第一版实测](docs/images/video-cover.jpg)](https://www.bilibili.com/video/BV1da1LzvEGJ/)
+**主介绍视频（推荐先看这个）**
 
-B 站：**第一版测试**（21 分钟，双机、语音、网页、FIND 实测）
+[![ESP-NOW 对讲机 + RF 工具箱 介绍](docs/images/real-duo.jpg)](https://www.bilibili.com/video/BV1sH19zoEpb/)
 
-<https://www.bilibili.com/video/BV1da1LzvEGJ/>
+B 站：**<https://www.bilibili.com/video/BV1sH19zoEpb/>**
+
+早期第一版实测（21 分钟，双机语音 / 网页 / FIND）：**<https://www.bilibili.com/video/BV1da1LzvEGJ/>**
+
+## 实物与概念图
+
+**实物照片**（真实固件运行截图）
+
+| | |
+|---|---|
+| ![两台实物](docs/images/real-duo.jpg) | ![MONITOR 抓包](docs/images/real-monitor.jpg) |
+| 左：对讲机主界面 · 右：开机动画 | MONITOR 实时抓包，cap 计数与帧分类 |
+
+**概念图**（AI 生成，仅用于示意，非实物）
+
+| | |
+|---|---|
+| ![概念图](docs/images/concept-p2p.jpg) | ![概念图](docs/images/concept-chat.jpg) |
+| P2P 直连，无需路由器 | 文字 + 语音双向通信 |
+
+> 概念图由 AI 生成（含水印），只用来表达设计意图；功能与外观请以上面的实物照片为准。
+
 
 ---
 
@@ -33,11 +54,16 @@ B 站：**第一版测试**（21 分钟，双机、语音、网页、FIND 实测
 按住 `HOLD TALK` 就能语音；文字和画板可以经过多跳 Mesh 中继跑得更远；可选的 ESP8266
 节点会开一个网页，让手机连上就能发消息、画画、同步时间。
 
-它**不是** ESP32-DIV 的克隆，也**不包含** deauth、beacon flood、钓鱼门户、握手抓包、
-BLE 攻击、Sub-GHz 干扰等攻击功能。这个项目的方向是：
+它**不是** ESP32-DIV 的克隆：通信部分完全自研，双系统架构、内存调度、射频互斥
+都是这个项目自己的实现。
 
-> 做一个比“安全多工具”更好用的 **开源通信设备**：开机更快、语音更稳、组网更简单、
-> 网页烧录更友好、文档和硬件全部开放。
+从 v1.2 起增加第二套系统 **RF 工具箱**（开机可选，两套系统互不干扰），共 15 个
+射频工具，其中 7 个纯被动、8 个主动发射。设计原则：
+
+> **能只看就不发** —— 被动工具优先，必须发射时每个页面都写清楚原理和限制；
+> 已知无效的功能（比如 CSA）也如实标注，不吹。
+
+## 双系统
 
 ## 功能
 
@@ -53,6 +79,32 @@ BLE 攻击、Sub-GHz 干扰等攻击功能。这个项目的方向是：
 | **RF SCAN** | 2.4GHz AP 扫描、1~13 信道占用、RSSI 排行、Deauth/Beacon **被动**检测告警；只收不发 |
 | **待机 / RGB** | 60 秒无操作自动关屏待机，点屏或收到语音唤醒；背面 WS2812B 呼吸灯 |
 | **开机动画** | 240×320 全屏像素风 logo，淡入 + 缩放 + 橙色进度线，中间显示本机节点名 |
+| **RF 工具箱** | 开机可选进入的第二系统，15 个射频工具，详见下方「工具箱」章节 |
+
+## 工具箱
+
+菜单分 **PASSIVE（青色，只收不发）** 和 **ACTIVE（红色 Wi-Fi / 橙色 BLE）** 两大模块，
+每个工具页都能**向下滑动查看原理说明**，设备内也内置了一份 `HELP` 速查页。
+
+| 模块 | 工具 | 说明 | 状态 |
+|---|---|---|---|
+| 被动 | MONITOR | 抓所有 2.4G 帧并导出 PCAP（Wireshark 可开） | ✅ |
+| 被动 | CLIENTS | 列出某 AP 下的客户端 MAC | ✅ |
+| 被动 | BLE SCAN | 蓝牙设备扫描 | ✅ |
+| 被动 | SKIMMER | 按广播特征找隐藏摄像头 | ✅ |
+| 被动 | WPA CAP | 抓 PMKID / 握手，导出 hashcat 22000 | ✅ |
+| 主动 | **CLONE** | 克隆 AP 身份断连客户端（**最有效的工具**） | ✅ |
+| 主动 | BEACON | 8 个诱饵 SSID 信标洪泛 | ✅ |
+| 主动 | PROBE | 伪造客户端探测请求 | ✅ |
+| 主动 | HIDDEN | 诱导重连，爆破隐藏 SSID | ⚠️ 需环境配合 |
+| 主动 | KARMA | 记录探测 + MANA 主动应答 | ✅ |
+| 主动 | PORTAL | 钓鱼门户（DNS 劫持 + 自动弹窗） | ✅ |
+| 主动 | CSA | 信道切换通告 | ❌ 现代设备因 PMF 忽略 |
+| 主动 | BLE JAM | 蓝牙广播轰炸 | 待测 |
+| 主动 | BLE SPOOF | 伪造 Apple / AirTag 广播 | 待测 |
+| 主动 | BLE DUCKY | HID 键盘注入 | ⚠️ 需配对 |
+
+原理、操作和实测数据：[docs/工具箱手册.md](docs/工具箱手册.md)。
 
 ## 硬件
 
@@ -86,12 +138,12 @@ BLE 攻击、Sub-GHz 干扰等攻击功能。这个项目的方向是：
 
 | 文件 | 适用 | 大小 | 写入地址 |
 |---|---|---|---|
-| [walkie-talkie-esp32s3-v1.1.0-merged.bin](release/v1.1.0/walkie-talkie-esp32s3-v1.1.0-merged.bin) | ESP32-S3（完整镜像） | 1,652,128 B | `0x0` |
-| [esp8266-web_chat-v1.1.0.bin](release/v1.1.0/esp8266-web_chat-v1.1.0.bin) | ESP8266 Wemos D1 mini | 330,160 B | `0x0` |
+| [walkie-talkie-esp32s3-v1.2.0-merged.bin](release/v1.2.0/walkie-talkie-esp32s3-v1.2.0-merged.bin) | ESP32-S3（完整镜像） | 1,763,424 B | `0x0` |
+| [esp8266-web_chat-v1.1.0.bin](release/v1.2.0/esp8266-web_chat-v1.1.0.bin) | ESP8266 Wemos D1 mini | 330,160 B | `0x0` |
 
 ```bash
 esptool.py --chip esp32s3 --port COMx --baud 460800 \
-  write_flash 0x0 walkie-talkie-esp32s3-v1.1.0-merged.bin
+  write_flash 0x0 walkie-talkie-esp32s3-v1.2.0-merged.bin
 
 esptool.py --chip esp8266 --port COMx --baud 460800 \
   write_flash 0x0 esp8266-web_chat-v1.1.0.bin
@@ -150,6 +202,7 @@ arduino-cli upload -p COMx --fqbn esp8266:esp8266:d1_mini firmware/esp8266/web_c
 | 文档 | 内容 |
 |---|---|
 | [docs/用户手册.md](docs/用户手册.md) | 零基础教程：操作、原理、代码地图、排错、AI 提示词 |
+| [docs/工具箱手册.md](docs/工具箱手册.md) | RF 工具箱 15 个工具的原理、操作、实测结论 |
 | [docs/FLASHING.md](docs/FLASHING.md) | 网页烧录 / 命令行 / 从源码构建 / 主站部署 |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | 帧格式、flags/TTL、消息类型、语音编码 |
 | [docs/MESH.md](docs/MESH.md) | 多跳中继、去重、限速 |
@@ -161,13 +214,16 @@ arduino-cli upload -p COMx --fqbn esp8266:esp8266:d1_mini firmware/esp8266/web_c
 
 ## 路线图
 
-- **v1.1.x（当前）**：开源整理、双语文档、网页烧录、发布包、真实照片替换
-- **v1.2**：语音中继（第三块 S3）、丢包补偿、信道切换、可选 PSK 加密、OTA
-- **v1.3**：模块化主菜单、被动 BLE 扫描、Wi-Fi 频谱历史、SD 日志、中文 UI
+- **v1.1.x**：开源整理、双语文档、网页烧录、发布包、真实照片 ✓
+- **v1.2（当前）**：双系统启动器、RF 工具箱（15 工具）、LVGL 池迁 PSRAM（内部 RAM 92→157 KB）、
+  Wi-Fi/BLE 按页互斥、工具页内置说明、设备内 HELP 速查页
+- **v1.3**：工具箱 UI 细化、BLE JAM/SPOOF 实测完善、PCAP 导出到网页、
+  中文 UI（需外挂字库）、抓包文件管理页
 - **v2.0**：自定义 PCB + 3D 外壳 + 外置天线 + 更好的麦克风/功放；可选 LoRa 长文本链路
 - **社区**：Issue 模板、贡献指南、每月 release、演示视频、Hackaday / B站 / Reddit 发布
 
-> “比 ESP32-DIV 更强”指的是通信体验、可靠性、可复现性和开源生态，不是增加攻击模块。
+> 工具箱的目标不是把 ESP32-DIV 搬过来，而是在同一块板子上把「通信」和「射频观察」
+> 两件事都做扎实：被动优先、限制写清、无效功能如实标注。
 
 ## 已知限制
 
@@ -181,17 +237,31 @@ arduino-cli upload -p COMx --fqbn esp8266:esp8266:d1_mini firmware/esp8266/web_c
 
 ## 安全与边界
 
-这个项目只做**通信**和**被动射频观察**：
+这个项目分两套系统，边界写清楚：
+
+### 对讲机系统：只做通信和被动观察
 
 - ✅ 2.4GHz AP 扫描、信道占用、RSSI、管理帧统计
 - ✅ 对 Deauth / Beacon 做被动检测和告警
-- ❌ 不发送 deauth / disassoc
-- ❌ 不做 beacon flood / evil twin / 钓鱼门户
-- ❌ 不做 WPA 握手抓包、PMKID、PCAP 导出
-- ❌ 不做 BLE 攻击、Sub-GHz 干扰、Wi-Fi 压制
+- ❌ 不发送 deauth / disassoc（**驱动层也不允许**，见下）
 
-如果你要的是“无线安全测试仪”，这个仓库不适合；如果你要的是“能真正拿出去用的开源对讲机”，
-欢迎一起把它做好。
+### RF 工具箱：主动功能，仅限授权测试
+
+v1.2 起工具箱内置 15 个工具，其中 8 个会主动发射帧。
+**这些功能只用于你自己拥有或已获书面授权的设备与网络。**
+未经授权对他人网络发射管理帧、干扰通信、伪造广播，在多数国家和地区违法。
+
+技术边界（不是没做，是硬件/驱动做不到）：
+
+- ❌ **不能发 deauth**：ESP-IDF 5.5 的 `esp_wifi_80211_tx()` 白名单只放行
+  beacon / probe req / probe resp / action / 非 QoS 数据，deauth(0x0c0) 被驱动拒绝。
+  用 **BSSID 克隆** 实现等效的断连效果。
+- ❌ **BLE 与 Wi-Fi 不能同时工作**：ESP32-S3 内部 RAM 装不下两者，
+  工具箱内按页面互斥切换（约 0.3 秒）。
+- ❌ **不做 Sub-GHz 干扰**：板子没有对应射频硬件，需要外接模块。
+
+如果你要的是“无线安全测试仪”，可以进工具箱；如果你要的是“能真正拿出去用的
+开源对讲机”，两套系统都在，互不干扰。
 
 ## 贡献
 

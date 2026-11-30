@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
@@ -39,6 +40,12 @@ static const char *TAG = "NET_LINK";
 #define MAX_PAYLOAD         200
 #define RX_QUEUE_LEN        8
 #define HEARTBEAT_MS        3000
+
+/* esp_wifi_init + esp_netif 需要一大块连续内部 RAM。内存不足时
+ * esp_netif_create_default_wifi_sta() 内部会直接 assert 重启，所以在调用
+ * 之前先量一次余量，宁可让链路暂时不建立，也不让设备崩掉。 */
+#define WIFI_MIN_INTERNAL_FREE   (48 * 1024)
+#define WIFI_MIN_INTERNAL_BLOCK  (20 * 1024)
 
 /* relay (multi-hop mesh) */
 #define FLAG_VOICE_START    0x01
@@ -115,6 +122,9 @@ static char s_name[NL_NAME_MAX];
 static uint16_t s_seq;
 static QueueHandle_t s_rx_queue;
 static esp_timer_handle_t s_hb_timer;
+static bool s_running;      /* ESP-NOW 已启动 */
+static bool s_wifi_ready;   /* WiFi 驱动已初始化（只需一次） */
+static bool s_netif_created;/* esp_netif 已创建（重复创建会泄漏） */
 
 /* ---------------- helpers ---------------- */
 static uint16_t crc16_ccitt(const uint8_t *data, size_t len)
@@ -237,6 +247,9 @@ static void relay_process(void)
 /* ---------------- TX ---------------- */
 static esp_err_t send_frame(uint8_t type, const void *payload, uint16_t len)
 {
+    if (!s_running) {
+        return ESP_ERR_INVALID_STATE;   /* 工具箱模式：射频已释放，静默丢弃 */
+    }
     if (len > MAX_PAYLOAD) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -572,7 +585,7 @@ static void process_rx_item(rx_item_t *item)
 
 void net_link_process(void)
 {
-    if (s_rx_queue == NULL) {
+    if (!s_running || s_rx_queue == NULL) {
         return;
     }
 
@@ -626,29 +639,92 @@ static void init_nvs(void)
     ESP_ERROR_CHECK(err);
 }
 
-static void init_wifi(void)
+static bool init_wifi(void)
 {
-    ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    /* Idempotent: the RF monitor and the toolkit may already have touched the
+     * driver, so "already initialised" is success, not a fatal error. */
+    if (!net_link_radio_prepare()) return false;
 
-    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+    esp_err_t err = esp_wifi_set_mode(WIFI_MODE_STA);
+    if (err != ESP_OK) ESP_LOGW(TAG, "set_mode: %s", esp_err_to_name(err));
 
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_start());
-    ESP_ERROR_CHECK(esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE));
-    /* Max 20 dBm: helps long line-of-sight links; body blocking still needs
-     * antenna placement or a relay. */
-    esp_wifi_set_max_tx_power(80);
-    /* ESP-NOW is latency sensitive: disable power save */
-    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+    err = esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "set_channel: %s", esp_err_to_name(err));
+        return false;
+    }
 
     esp_wifi_get_mac(WIFI_IF_STA, s_mac);
+    return true;
+}
+
+bool net_link_radio_prepare(void)
+{
+    if (s_wifi_ready) return true;
+
+    /* Bring the driver up at boot, before audio/voice/LVGL fragment the heap:
+     * esp_wifi_init needs one large contiguous internal-DRAM block and fails
+     * with ESP_ERR_NO_MEM once the UI is alive. The radio idles on channel 6
+     * with no ESP-NOW until a mode claims it. */
+    esp_err_t err = esp_netif_init();
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
+        ESP_LOGW(TAG, "netif_init: %s", esp_err_to_name(err));
+    }
+
+    err = esp_event_loop_create_default();
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
+        ESP_LOGW(TAG, "event_loop: %s", esp_err_to_name(err));
+    }
+
+    size_t int_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    size_t int_block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    if (int_free < WIFI_MIN_INTERNAL_FREE || int_block < WIFI_MIN_INTERNAL_BLOCK) {
+        ESP_LOGE(TAG, "wifi prepare skipped: internal RAM %u B (largest %u B)",
+                 (unsigned)int_free, (unsigned)int_block);
+        return false;
+    }
+
+    if (!s_netif_created) {
+        esp_netif_t *sta_netif = esp_netif_create_default_wifi_sta();
+        if (sta_netif == NULL) {
+            ESP_LOGE(TAG, "esp_netif_create_default_wifi_sta returned NULL");
+            return false;
+        }
+        s_netif_created = true;
+    }
+
+    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    err = esp_wifi_init(&cfg);
+    if (err != ESP_OK && err != ESP_ERR_WIFI_INIT_STATE) {
+        ESP_LOGE(TAG, "wifi_init: %s", esp_err_to_name(err));
+        return false;
+    }
+
+    err = esp_wifi_set_mode(WIFI_MODE_STA);
+    if (err != ESP_OK) ESP_LOGW(TAG, "set_mode: %s", esp_err_to_name(err));
+
+    err = esp_wifi_start();
+    if (err != ESP_OK && err != ESP_ERR_WIFI_STATE) {
+        ESP_LOGE(TAG, "wifi_start: %s", esp_err_to_name(err));
+        return false;
+    }
+
+    esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+    esp_wifi_set_max_tx_power(80);
+    esp_wifi_set_ps(WIFI_PS_NONE);
+    esp_wifi_get_mac(WIFI_IF_STA, s_mac);
+
+    s_wifi_ready = true;
+    ESP_LOGI(TAG, "wifi driver ready on channel %d (esp-now off)", ESPNOW_CHANNEL);
+    return true;
 }
 
 static void init_espnow(void)
 {
+    wifi_mode_t m = 0;
+    esp_wifi_get_mode(&m);
+    ESP_LOGW(TAG, "espnow init, wifi mode=%d", (int)m);
+
     ESP_ERROR_CHECK(esp_now_init());
     ESP_ERROR_CHECK(esp_now_register_recv_cb(on_recv));
     ESP_ERROR_CHECK(esp_now_register_send_cb(on_send));
@@ -661,30 +737,119 @@ static void init_espnow(void)
     ESP_ERROR_CHECK(esp_now_add_peer(&peer));
 }
 
-void net_link_init(void)
+void net_link_preinit(void)
 {
     init_nvs();
-    init_wifi();
 
     name_load_from_nvs();
     if (s_name[0] == '\0') {
-        snprintf(s_name, sizeof(s_name), "NODE-%02X%02X", s_mac[4], s_mac[5]);
+        uint8_t mac[6] = {0};
+        esp_read_mac(mac, ESP_MAC_WIFI_STA);
+        snprintf(s_name, sizeof(s_name), "NODE-%02X%02X", mac[4], mac[5]);
+    }
+
+    if (s_rx_queue == NULL) {
+        s_rx_queue = xQueueCreate(RX_QUEUE_LEN, sizeof(rx_item_t));
+        configASSERT(s_rx_queue != NULL);
+    }
+}
+
+void net_link_start(void)
+{
+    if (s_running) {
+        return;
+    }
+
+    if (!s_wifi_ready) {
+        if (!init_wifi()) {
+            ESP_LOGE(TAG, "radio bring-up failed, link stays down");
+            return;
+        }
+        s_wifi_ready = true;
+    } else {
+        /* 从工具箱模式回来：WiFi 驱动还在，切回 STA 并锁定信道 6 */
+        esp_err_t err = esp_wifi_set_mode(WIFI_MODE_STA);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "set_mode STA: %s", esp_err_to_name(err));
+        }
+        esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+        esp_wifi_set_ps(WIFI_PS_NONE);
+        esp_wifi_set_max_tx_power(80);
+        esp_wifi_get_mac(WIFI_IF_STA, s_mac);
+    }
+
+    if (s_rx_queue == NULL) {
+        s_rx_queue = xQueueCreate(RX_QUEUE_LEN, sizeof(rx_item_t));
+        configASSERT(s_rx_queue != NULL);
     }
 
     init_espnow();
-    ESP_LOGI(TAG, "local node: %s, channel %d", s_name, ESPNOW_CHANNEL);
 
-    s_rx_queue = xQueueCreate(RX_QUEUE_LEN, sizeof(rx_item_t));
-    configASSERT(s_rx_queue != NULL);
+    if (s_hb_timer == NULL) {
+        const esp_timer_create_args_t hb_args = {
+            .callback = &heartbeat_cb,
+            .name = "espnow_hb",
+        };
+        ESP_ERROR_CHECK(esp_timer_create(&hb_args, &s_hb_timer));
+    }
+    esp_timer_start_periodic(s_hb_timer, HEARTBEAT_MS * 1000);
 
-    const esp_timer_create_args_t hb_args = {
-        .callback = &heartbeat_cb,
-        .name = "espnow_hb",
-    };
-    ESP_ERROR_CHECK(esp_timer_create(&hb_args, &s_hb_timer));
-    ESP_ERROR_CHECK(esp_timer_start_periodic(s_hb_timer, HEARTBEAT_MS * 1000));
-
+    s_running = true;
+    ESP_LOGI(TAG, "link up: %s, channel %d", s_name, ESPNOW_CHANNEL);
     send_hello();
+}
+
+void net_link_stop(void)
+{
+    if (!s_running) {
+        return;
+    }
+    s_running = false;
+
+    if (s_hb_timer != NULL) {
+        esp_timer_stop(s_hb_timer);
+    }
+
+    esp_now_unregister_recv_cb();
+    esp_now_unregister_send_cb();
+    esp_now_deinit();
+
+    if (s_rx_queue != NULL) {
+        xQueueReset(s_rx_queue);
+    }
+    memset(s_peers, 0, sizeof(s_peers));
+    s_peer_num = 0;
+    s_last_ui_count = 0;
+
+    /* WiFi 驱动保持已初始化：工具箱可以直接接管信道与接口模式 */
+    esp_wifi_set_mode(WIFI_MODE_STA);
+    esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+    ESP_LOGI(TAG, "link down (radio released)");
+}
+
+bool net_link_is_running(void)
+{
+    return s_running;
+}
+
+void net_link_radio_release(void)
+{
+    if (s_running) {
+        net_link_stop();
+    }
+    if (s_wifi_ready) {
+        esp_wifi_stop();
+        esp_wifi_deinit();
+        s_wifi_ready = false;
+        ESP_LOGW(TAG, "wifi driver released, internal free=%u B",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    }
+}
+
+void net_link_init(void)
+{
+    net_link_preinit();
+    net_link_start();
 }
 
 const char *net_link_get_name(void)

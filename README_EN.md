@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.1.0-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -17,11 +17,33 @@
 
 ## Demo video
 
-[![ESP-NOW walkie-talkie first field test](docs/images/video-cover.jpg)](https://www.bilibili.com/video/BV1da1LzvEGJ/)
+**Main intro (start here)**
 
-Bilibili: **First field test** (21 minutes; two boards, voice, web bridge and FIND).
+[![ESP-NOW walkie-talkie + RF toolkit](docs/images/real-duo.jpg)](https://www.bilibili.com/video/BV1sH19zoEpb/)
 
-<https://www.bilibili.com/video/BV1da1LzvEGJ/>
+Bilibili: **<https://www.bilibili.com/video/BV1sH19zoEpb/>**
+
+Early first-version field test (21 minutes; two boards, voice, web bridge and FIND):
+**<https://www.bilibili.com/video/BV1da1LzvEGJ/>**
+
+## Real hardware vs concept art
+
+**Real photos** (actual firmware on the bench)
+
+| | |
+|---|---|
+| ![Two units](docs/images/real-duo.jpg) | ![MONITOR capture](docs/images/real-monitor.jpg) |
+| Left: walkie UI · Right: boot animation | MONITOR live capture and frame counters |
+
+**Concept art** (AI-generated, illustrative only)
+
+| | |
+|---|---|
+| ![Concept](docs/images/concept-p2p.jpg) | ![Concept](docs/images/concept-chat.jpg) |
+| P2P link, no router | Text + voice both ways |
+
+> Concept images are AI-generated (watermarked) and only express design intent; the real photos above
+> are what the device actually looks like.
 
 ---
 
@@ -32,8 +54,40 @@ Two S3 boards discover each other on the same channel; hold `HOLD TALK` to speak
 can travel up to three mesh hops. An optional ESP8266 node opens a Wi-Fi page so a phone can chat,
 draw and sync time.
 
-It is **not** a clone of ESP32-DIV, and it contains **no** deauth, beacon flood, captive portal,
-handshake capture, BLE attack, Sub-GHz jammer or other offensive tooling.
+It is **not** a clone of ESP32-DIV: the comms side is fully custom, and the dual-boot design,
+memory layout and radio arbitration are this project's own work.
+
+From v1.2 there is a second system, the **RF Toolkit**, selectable at boot. It ships 15 radio
+tools: 7 purely passive, 8 that transmit. The rule is simple:
+
+> **Look before you transmit.** Passive tools come first, every page explains its principle
+> and limits, and tools that are known not to work (CSA) are labelled as such.
+
+## RF Toolkit
+
+The menu is split into **PASSIVE** (cyan, receive-only) and **ACTIVE** (red for Wi-Fi,
+orange for BLE). Every tool page scrolls to show its own explanation, and there is a built-in
+`HELP` page on the device.
+
+| Kind | Tool | What it does | Status |
+|---|---|---|---|
+| Passive | MONITOR | Capture all 2.4 GHz frames, export PCAP | ✅ |
+| Passive | CLIENTS | List clients behind one AP | ✅ |
+| Passive | BLE SCAN | Bluetooth device scan | ✅ |
+| Passive | SKIMMER | Find hidden cameras by BLE heuristics | ✅ |
+| Passive | WPA CAP | Grab PMKID / handshake, export hashcat 22000 | ✅ |
+| Active | **CLONE** | Clone an AP identity to drop its clients (**strongest tool**) | ✅ |
+| Active | BEACON | 8 decoy SSIDs, beacon flood | ✅ |
+| Active | PROBE | Fake client probe flood | ✅ |
+| Active | HIDDEN | Lure reconnects to unmask a hidden SSID | ⚠️ needs clients |
+| Active | KARMA | Learn probes, answer them (MANA) | ✅ |
+| Active | PORTAL | Captive portal with DNS hijack | ✅ |
+| Active | CSA | Channel switch announcement | ❌ PMF clients ignore it |
+| Active | BLE JAM | Bluetooth advertising flood | pending |
+| Active | BLE SPOOF | Fake Apple / AirTag adverts | pending |
+| Active | BLE DUCKY | HID keyboard injection | ⚠️ needs pairing |
+
+Details: [docs/工具箱手册.md](docs/工具箱手册.md) (Chinese).
 
 The goal is simple:
 
@@ -155,6 +209,7 @@ Protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md) · Mesh: [docs/MESH.md](docs/MESH
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Frame format, flags/TTL, message types, voice codec |
 | [docs/MESH.md](docs/MESH.md) | Relaying, dedup, rate limiting |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | Board, pins, audio, power |
+| [docs/工具箱手册.md](docs/工具箱手册.md) | RF toolkit: principle, usage and measured results for all 15 tools (Chinese) |
 | [docs/PHOTOS.md](docs/PHOTOS.md) | Real-photo / video shot list |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | v1.2 / v2.0 plan |
 | [docs/OPEN_SOURCE_CHECKLIST.md](docs/OPEN_SOURCE_CHECKLIST.md) | What is still needed before launch (site, photos, video) |
@@ -187,10 +242,21 @@ This project is for **communication** and **passive RF observation**:
 
 - ✅ 2.4 GHz AP scan, channel occupancy, RSSI, management-frame statistics
 - ✅ Passive detection/alert for Deauth / Beacon activity
-- ❌ No deauth / disassoc transmission
-- ❌ No beacon flood / evil twin / captive portal
-- ❌ No WPA handshake capture, PMKID or PCAP export
-- ❌ No BLE attacks, Sub-GHz jamming or Wi-Fi suppression
+- ❌ No deauth / disassoc transmission (**the driver blocks it**, see below)
+
+### RF Toolkit: active tools, authorized testing only
+
+Since v1.2 the toolkit contains 15 tools, 8 of which transmit frames.
+**Use them only on hardware and networks you own or have written permission to test.**
+
+Hard technical limits (not omissions):
+
+- ❌ **No deauth**: ESP-IDF 5.5 only allows beacon / probe req / probe resp / action / non-QoS
+  data through `esp_wifi_80211_tx()`. Deauth (0x0c0) is rejected by the driver, so **BSSID
+  cloning** is used to achieve the same disconnect effect.
+- ❌ **BLE and Wi-Fi cannot run together**: the S3 has no internal RAM for both, so the toolkit
+  releases one radio before starting the other (~0.3 s pause).
+- ❌ **No Sub-GHz jamming**: the board has no matching radio hardware.
 
 If you want a wireless security testing tool, this repo is not it. If you want an open-source
 walkie-talkie that people can actually use outdoors, contributions are welcome.

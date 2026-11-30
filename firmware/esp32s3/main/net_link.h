@@ -7,19 +7,42 @@
  *   - 广播发现（HELLO）+ 文本消息（TEXT）
  *   - 接收回调里只做组包，通过 FreeRTOS 队列交给 LVGL 线程（net_link_process）
  *
- * 依赖：需先调用 ui_app_init()，再调用 net_link_init()。
+ * 双模式：WiFi 射频由 app_mode 统一调度。
+ *   net_link_preinit() 只读 NVS + 建队列（不碰射频）
+ *   net_link_start()   启动/恢复 ESP-NOW（信道 6、心跳、HELLO）
+ *   net_link_stop()    释放射频（工具箱模式占用前必须调用）
  */
 #ifndef NET_LINK_H
 #define NET_LINK_H
 
 #include <stdint.h>
+#include <stdbool.h>
 #include "esp_err.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** 初始化 NVS / WiFi / ESP-NOW，并广播 HELLO */
+/** 一次性初始化：NVS + 名称 + 接收队列（不启动 WiFi） */
+void net_link_preinit(void);
+
+/** 预分配 WiFi 驱动（不启动射频）。必须在启动后期内存碎片化之前调用。 */
+bool net_link_radio_prepare(void);
+
+/** 启动（或从 net_link_stop 恢复）ESP-NOW：WiFi STA / 信道 6 / 心跳 / HELLO。 */
+void net_link_start(void);
+
+/** 停止 ESP-NOW 并释放射频；WiFi 驱动保持已初始化状态，信道回 6。 */
+void net_link_stop(void);
+
+/** 当前 ESP-NOW 是否在运行（工具箱模式下为 false，发送接口全部 no-op）。 */
+bool net_link_is_running(void);
+
+/** 彻底释放 WiFi 驱动（含 esp_wifi_deinit），把内部 RAM 让给 BLE。
+ *  之后如需再用，直接调用 net_link_radio_prepare() 即可重建。 */
+void net_link_radio_release(void);
+
+/** preinit + start 的便捷组合（兼容旧调用）。 */
 void net_link_init(void);
 
 /** 在 LVGL 主循环里调用：把收到的消息更新到界面 */

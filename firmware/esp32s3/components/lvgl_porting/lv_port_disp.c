@@ -45,8 +45,10 @@ static void disp_flush(lv_disp_drv_t * disp_drv, const lv_area_t * area, lv_colo
  **********************/
 static lv_disp_draw_buf_t draw_buf_dsc_2;
 static lv_disp_drv_t disp_drv;
-static lv_color_t buf_2_1[320 * 10];
-static lv_color_t buf_2_2[320 * 10];
+/* 20 rows per buffer (was 10): halves the number of SPI flush transactions
+ * without touching internal DMA-capable RAM budget too much. */
+static lv_color_t buf_2_1[320 * 20];
+static lv_color_t buf_2_2[320 * 20];
 
 /**********************
  *      MACROS
@@ -94,7 +96,7 @@ void lv_port_disp_init(void)
     //lv_disp_draw_buf_init(&draw_buf_dsc_1, buf_1, NULL, MY_DISP_HOR_RES * 10);   /*Initialize the display buffer*/
 
     /* Example for 2) */
-    lv_disp_draw_buf_init(&draw_buf_dsc_2, buf_2_1, buf_2_2, MY_DISP_HOR_RES * 10);   /*Initialize the display buffer*/
+    lv_disp_draw_buf_init(&draw_buf_dsc_2, buf_2_1, buf_2_2, MY_DISP_HOR_RES * 20);   /*Initialize the display buffer*/
 
     /* Example for 3) also set disp_drv.full_refresh = 1 below*/
     //static lv_disp_draw_buf_t draw_buf_dsc_3;
@@ -224,7 +226,7 @@ void lv_port_disp_set_landscape(bool landscape)
     disp_drv.hor_res = landscape ? 320 : MY_DISP_HOR_RES;
     disp_drv.ver_res = landscape ? 240 : MY_DISP_VER_RES;
     lv_disp_draw_buf_init(&draw_buf_dsc_2, buf_2_1, buf_2_2,
-                          disp_drv.hor_res * 10);
+                          disp_drv.hor_res * 20);
     disp_drv.draw_buf = &draw_buf_dsc_2;
     lv_disp_drv_update(d, &disp_drv);
 }

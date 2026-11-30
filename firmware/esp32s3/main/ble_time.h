@@ -14,6 +14,16 @@ extern "C" {
 
 void ble_time_init(void);
 
+/** 按需启动 BLE（工具箱 BLE 页面用）。返回 false 表示内部 RAM 不足。
+ *  调用前必须先 net_link_radio_release() 把 Wi-Fi 驱动放掉，否则装不下。 */
+bool ble_time_start(void);
+
+/** 关闭 BLE 并把控制器占用的内部 RAM 归还堆。 */
+void ble_time_stop(void);
+
+/** BLE 控制器当前是否在运行。 */
+bool ble_time_is_up(void);
+
 /** Set the system clock from a Unix epoch (seconds). */
 bool ble_time_set_epoch(uint32_t epoch);
 
@@ -28,6 +38,12 @@ bool ble_time_time_valid(void);
 
 /** True after a BLE time write has been accepted. */
 bool ble_time_is_synced(void);
+
+/** Stop advertising so the toolkit can own the advertiser (BLE jam/spoof/ducky). */
+void ble_time_suspend(void);
+
+/** Resume time-sync advertising after the toolkit releases BLE. */
+void ble_time_resume(void);
 
 #ifdef __cplusplus
 }

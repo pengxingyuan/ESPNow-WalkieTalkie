@@ -43,3 +43,11 @@ logo.png
 Thumbs.db
 .DS_Store
 desktop.ini
+
+# Local diagnostic captures
+diag_*.log
+.recover/
+.tmp_prev/
+
+# Local duplicate of hardware/case/
+外壳/

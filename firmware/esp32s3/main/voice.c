@@ -67,6 +67,10 @@ static uint16_t s_tx_seq;
 static adpcm_state_t s_enc;
 static adpcm_state_t s_dec;
 
+/* TX diagnostics (printed every 25 frames while PTT is held) */
+static uint32_t s_tx_count;
+static uint32_t s_mic_err;
+
 static int16_t s_pcm[FRAME_SAMPLES];
 static int16_t s_pcm_out[FRAME_SAMPLES];
 static uint8_t s_enc_buf[FRAME_BYTES];
@@ -90,11 +94,11 @@ static void voice_seq_reset(void)
     s_rx_seen_pos = 0;
 }
 
-static void send_voice_pkt(uint8_t flags, const adpcm_state_t *state,
-                           const uint8_t *data, uint16_t len)
+static esp_err_t send_voice_pkt(uint8_t flags, const adpcm_state_t *state,
+                                const uint8_t *data, uint16_t len)
 {
     if (len > FRAME_BYTES) {
-        return;
+        return ESP_ERR_INVALID_ARG;
     }
     s_payload[0] = (uint8_t)(s_tx_seq & 0xFF);
     s_payload[1] = (uint8_t)(s_tx_seq >> 8);
@@ -109,11 +113,12 @@ static void send_voice_pkt(uint8_t flags, const adpcm_state_t *state,
     }
     /* Duplicate the frame: broadcast has no ACK, and at 100 m a single lost
      * 20 ms packet is very audible. The receiver drops the duplicate by seq. */
-    net_link_send_voice(s_payload, (uint16_t)(VOICE_HDR_LEN + len));
+    esp_err_t err = net_link_send_voice(s_payload, (uint16_t)(VOICE_HDR_LEN + len));
     if (len > 0) {
         net_link_send_voice(s_payload, (uint16_t)(VOICE_HDR_LEN + len));
     }
     s_tx_seq++;
+    return err;
 }
 
 static void voice_tx_task(void *arg)
@@ -138,7 +143,17 @@ static void voice_tx_task(void *arg)
             s_level = (uint8_t)((s_level * 3 + peak_level(s_pcm, FRAME_SAMPLES)) / 4);
             adpcm_state_t before = s_enc;
             adpcm_encode(&s_enc, s_pcm, FRAME_SAMPLES, s_enc_buf);
-            send_voice_pkt(0, &before, s_enc_buf, FRAME_BYTES);
+            esp_err_t err = send_voice_pkt(0, &before, s_enc_buf, FRAME_BYTES);
+            s_tx_count++;
+            if (s_tx_count % 25 == 0) {
+                ESP_LOGW(TAG, "tx %u frames, last err=%s, level=%u",
+                         (unsigned)s_tx_count, esp_err_to_name(err), (unsigned)s_level);
+            }
+        } else {
+            s_mic_err++;
+            if (s_mic_err % 25 == 0) {
+                ESP_LOGE(TAG, "audio_read_mic failed x%u", (unsigned)s_mic_err);
+            }
         }
 
         if (s_tx_stop_req) {
@@ -234,7 +249,14 @@ void voice_init(void)
 
 void voice_ptt_start(void)
 {
-    if (!s_inited || s_tx_active) {
+    if (!s_inited) {
+        /* 不要静默失败：语音引擎没起来时 PTT 必须留下痕迹，否则看起来
+         * 像“按键没反应”，而文字消息却一切正常，极难定位。 */
+        ESP_LOGE(TAG, "voice_ptt_start ignored: engine NOT initialized "
+                      "(audio_init failed?)");
+        return;
+    }
+    if (s_tx_active) {
         return;
     }
     s_rx_active = false; /* switch to TX immediately */
@@ -275,4 +297,19 @@ bool voice_is_rx_active(void)
 uint8_t voice_get_level(void)
 {
     return s_level;
+}
+
+bool voice_is_ready(void)
+{
+    return s_inited;
+}
+
+uint32_t voice_get_tx_count(void)
+{
+    return s_tx_count;
+}
+
+uint32_t voice_get_mic_errors(void)
+{
+    return s_mic_err;
 }

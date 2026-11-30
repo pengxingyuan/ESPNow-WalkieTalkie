@@ -29,6 +29,11 @@ bool voice_is_tx_active(void);
 bool voice_is_rx_active(void);
 uint8_t voice_get_level(void);
 
+/** Diagnostics: is the engine actually running, and TX counters. */
+bool voice_is_ready(void);
+uint32_t voice_get_tx_count(void);
+uint32_t voice_get_mic_errors(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -9,6 +9,7 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 
+#include "app_mode.h"
 #include "app_ui.h"
 #include "boot_logo.h"
 
@@ -127,7 +128,8 @@ void boot_anim_run(const char *node_name)
     lv_anim_start(&a);
     wait_ms(320);
 
-    ui_app_show_main();
+    /* Hand over to the launcher: the user (or the 10 s timeout) picks the mode. */
+    app_mode_switch_to_launcher();
     lv_obj_del(scr);
     lv_timer_handler();
     ESP_LOGI(TAG, "boot animation done");

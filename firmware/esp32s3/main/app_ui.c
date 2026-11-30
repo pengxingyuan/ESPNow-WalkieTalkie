@@ -36,6 +36,8 @@
 #include "led.h"
 #include "ble_time.h"
 #include "rf_monitor.h"
+#include "toolbox.h"
+#include "app_mode.h"
 
 #include "lv_port_disp.h"
 #include "lv_port_indev.h"
@@ -216,6 +218,7 @@ static void rf_scan_cb(lv_event_t *e);
 static void rf_mon_cb(lv_event_t *e);
 static void settings_rf_cb(lv_event_t *e);
 static void rf_refresh_now(void);
+static void settings_tools_cb(lv_event_t *e);
 
 static void style_reset(lv_obj_t *obj)
 {
@@ -1043,6 +1046,13 @@ static void settings_rf_cb(lv_event_t *e)
     lv_scr_load_anim(scr_rf, LV_SCR_LOAD_ANIM_MOVE_LEFT, 180, 0, false);
 }
 
+static void settings_tools_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    /* Hand the radio over to the toolkit (mode switch owns the handoff). */
+    app_mode_enter(APP_MODE_TOOLKIT);
+}
+
 static void rf_refresh_now(void)
 {
     if (scr_rf == NULL) return;
@@ -1298,16 +1308,25 @@ static void build_settings_screen(void)
         lv_obj_add_event_cb(box, items[i].cb, LV_EVENT_CLICKED, NULL);
     }
 
-    lv_obj_t *rf_row = make_box(scr_settings, 8, 224, 224, 46, 6,
+    lv_obj_t *rf_row = make_box(scr_settings, 8, 224, 108, 46, 6,
                                 lv_color_hex(0x121212), LV_OPA_COVER,
                                 lv_color_hex(COL_ACCENT), 1);
     lv_obj_add_flag(rf_row, LV_OBJ_FLAG_CLICKABLE);
     touch_pad(rf_row, 4);
     lv_obj_t *rf_lab = make_label(rf_row, "RF SCAN", lv_color_hex(COL_ACCENT), ui_font_big);
     lv_obj_align(rf_lab, LV_ALIGN_LEFT_MID, 10, 0);
-    lv_obj_t *rf_arrow = make_label(rf_row, LV_SYMBOL_RIGHT, lv_color_hex(COL_ACCENT), ui_font_big);
-    lv_obj_align(rf_arrow, LV_ALIGN_RIGHT_MID, -8, 0);
     lv_obj_add_event_cb(rf_row, settings_rf_cb, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *tb_row = make_box(scr_settings, 124, 224, 108, 46, 6,
+                                lv_color_hex(0x121212), LV_OPA_COVER,
+                                lv_color_hex(COL_ACCENT), 1);
+    lv_obj_add_flag(tb_row, LV_OBJ_FLAG_CLICKABLE);
+    touch_pad(tb_row, 4);
+    lv_obj_t *tb_lab = make_label(tb_row, "TOOLS", lv_color_hex(COL_ACCENT), ui_font_big);
+    lv_obj_align(tb_lab, LV_ALIGN_LEFT_MID, 10, 0);
+    lv_obj_t *tb_arrow = make_label(tb_row, LV_SYMBOL_RIGHT, lv_color_hex(COL_ACCENT), ui_font_big);
+    lv_obj_align(tb_arrow, LV_ALIGN_RIGHT_MID, -8, 0);
+    lv_obj_add_event_cb(tb_row, settings_tools_cb, LV_EVENT_CLICKED, NULL);
 
     settings_refresh_labels();
 }
@@ -2024,6 +2043,8 @@ void ui_app_init(void)
     build_clock_screen();
     build_clock_set_screen();
     build_rf_screen();
+    /* Toolbox screens are built lazily on the first toolkit entry, so walkie
+     * mode never pays for them (RAM + startup time). */
     clock_timer = lv_timer_create(clock_timer_cb, 1000, NULL);
     rf_timer = lv_timer_create(rf_refresh_cb, 1000, NULL);
     ui_app_set_name(s_my_name);
@@ -2279,7 +2300,9 @@ void ui_app_gesture_process(void)
         int adx = dx < 0 ? -dx : dx;
         int ady = dy < 0 ? -dy : dy;
         if (adx >= 60 && ady <= 45) {
-            if (act == scr_settings) {
+            if (toolbox_gesture_back()) {
+                /* swipe consumed by a toolbox screen */
+            } else if (act == scr_settings) {
                 settings_back_cb(NULL);
             } else if (act == scr_pair) {
                 pair_back_cb(NULL);

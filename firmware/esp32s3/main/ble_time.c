@@ -18,6 +18,8 @@
 #include <time.h>
 
 #include "esp_log.h"
+#include "esp_bt.h"
+#include "esp_heap_caps.h"
 #include "esp_timer.h"
 #include "host/ble_hs.h"
 #include "host/util/util.h"
@@ -170,12 +172,15 @@ static int ble_gatt_access(uint16_t conn_handle, uint16_t attr_handle,
     return BLE_ATT_ERR_UNLIKELY;
 }
 
+static bool s_adv_suspended;
+
 static void ble_advertise(void)
 {
     struct ble_hs_adv_fields fields;
     struct ble_gap_adv_params adv_params;
     const char *name = ble_svc_gap_device_name();
 
+    if (s_adv_suspended) return;   /* toolkit owns the advertiser */
     memset(&fields, 0, sizeof(fields));
     fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
     fields.name = (uint8_t *)name;
@@ -235,9 +240,28 @@ static void ble_on_sync(void)
     ESP_LOGI(TAG, "BLE advertising as ESPNow-Clock");
 }
 
-static void ble_on_reset(int reason)
-{
+static void ble_on_reset(int reason){
     ESP_LOGW(TAG, "BLE host reset reason=%d", reason);
+}
+
+/* ─────────── toolkit handover ─────────── */
+
+void ble_time_suspend(void)
+{
+    s_adv_suspended = true;
+    if (ble_gap_adv_active()) {
+        ble_gap_adv_stop();
+    }
+    ESP_LOGW(TAG, "BLE advertising suspended (toolkit mode)");
+}
+
+void ble_time_resume(void)
+{
+    if (!s_adv_suspended) return;
+    s_adv_suspended = false;
+    if (ble_hs_synced()) {
+        ble_advertise();
+    }
 }
 
 static void ble_host_task(void *param)
@@ -247,12 +271,48 @@ static void ble_host_task(void *param)
     nimble_port_freertos_deinit();
 }
 
-void ble_time_init(void)
+/* ─────────── 按需启停（工具箱 BLE 页面用） ───────────
+ *
+ * 背景：ESP32-S3 内部 DRAM 只有 ~157 KB。Wi-Fi(约 59 KB) + I2S 音频(约 30 KB)
+ * + NimBLE(约 28 KB) 三者同时存在时只剩 3 KB，任何一次分配都可能失败，
+ * 而且会触发 "wifi:Coexist!!!" 让 Wi-Fi 进入按需唤醒，直接破坏 ESP-NOW 的
+ * 实时语音。所以 BLE 不再常驻：
+ *   - 对讲机模式：只用 Wi-Fi，BLE 完全不在内存里（对讲机行为零变化）
+ *   - 工具箱 Wi-Fi 页面：只用 Wi-Fi
+ *   - 工具箱 BLE 页面：先 net_link_radio_release() 放掉 Wi-Fi，再 ble_time_start()
+ *   - 离开 BLE 页面：ble_time_stop() 归还内存，net_link_radio_prepare() 重建 Wi-Fi
+ */
+
+static bool s_ble_up;
+
+bool ble_time_is_up(void)
 {
+    return s_ble_up;
+}
+
+bool ble_time_start(void)
+{
+    if (s_ble_up) {
+        return true;
+    }
+
+    /* 回收 Classic-BT 的预留内存：S3 没有 BR/EDR 射频，这块本来就是浪费。 */
+    esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
+
+    size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    ESP_LOGW(TAG, "BLE start: free %u B, largest %u B",
+             (unsigned)free_int, (unsigned)largest);
+    if (largest < 24 * 1024) {
+        ESP_LOGE(TAG, "BLE skipped: internal heap %u B, largest block %u B",
+                 (unsigned)free_int, (unsigned)largest);
+        return false;
+    }
+
     esp_err_t ret = nimble_port_init();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "nimble_port_init failed: %s", esp_err_to_name(ret));
-        return;
+        return false;
     }
 
     ble_hs_cfg.reset_cb = ble_on_reset;
@@ -265,13 +325,53 @@ void ble_time_init(void)
     int rc = ble_gatts_count_cfg(s_gatt_svcs);
     if (rc != 0) {
         ESP_LOGE(TAG, "gatts_count_cfg rc=%d", rc);
-        return;
+        nimble_port_deinit();
+        return false;
     }
     rc = ble_gatts_add_svcs(s_gatt_svcs);
     if (rc != 0) {
         ESP_LOGE(TAG, "gatts_add_svcs rc=%d", rc);
-        return;
+        nimble_port_deinit();
+        return false;
     }
 
     nimble_port_freertos_init(ble_host_task);
+    s_adv_suspended = false;
+    s_ble_up = true;
+    ESP_LOGW(TAG, "BLE up, internal free=%u B",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    return true;
+}
+
+void ble_time_stop(void)
+{
+    if (!s_ble_up) {
+        return;
+    }
+    s_adv_suspended = true;
+
+    if (ble_hs_synced() && ble_gap_adv_active()) {
+        ble_gap_adv_stop();
+    }
+
+    esp_err_t err = nimble_port_stop();
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "nimble_port_stop: %s", esp_err_to_name(err));
+    }
+    nimble_port_deinit();
+
+    /* 注意：绝对不能在这里调 esp_bt_mem_release(ESP_BT_MODE_BLE)。
+     * 它会永久释放蓝牙静态内存池，再次 esp_bt_controller_init() 时控制器
+     * 会去清理已经释放的信号量句柄，直接 LoadProhibited 死机
+     * （实测第二次进 BLE 页面必崩，栈落在 vQueueDelete）。
+     * nimble_port_deinit() 已经把运行时内存还回来了，够用。 */
+    s_ble_up = false;
+    ESP_LOGW(TAG, "BLE down, internal free=%u B",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+}
+
+/* 兼容旧调用：BLE 现在按需启动，开机不再拉起控制器。 */
+void ble_time_init(void)
+{
+    ESP_LOGI(TAG, "BLE is on-demand now (toolbox BLE pages only)");
 }

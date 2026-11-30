@@ -1,11 +1,47 @@
 # 更新日志
 
-## 未发布
+## 未发布（v1.2.0 开发中）
+
+### 双系统
+- 开机动画后进入模式选择：`WALKIE`（对讲机）或 `RF TOOLKIT`（射频工具箱），10 秒不选自动进对讲机；
+  进对讲机后仍可从 `设置 → TOOLS` 回到工具箱。
+- 新增 `app_mode` 状态机与射频独占仲裁：切换模式时依次停语音、停注入、关监听、断 ESP-NOW。
+
+### RF 工具箱（15 个工具）
+- 菜单分 **PASSIVE（青色）/ ACTIVE（红色 Wi-Fi、橙色 BLE）** 两大模块，每页 6~7 项，
+  每个工具页可下滑查看原理说明，设备内另置 `HELP` 速查页。
+- 被动：MONITOR（PCAP 导出）、CLIENTS、BLE SCAN、SKIMMER、WPA CAP（hashcat 22000）。
+- 主动：CLONE（BSSID 克隆）、BEACON、PROBE、HIDDEN、KARMA/MANA、PORTAL、CSA、
+  BLE JAM、BLE SPOOF、BLE DUCKY。
+
+### 内存与性能
+- LVGL 对象池迁入 PSRAM（自定义分配器），内部 RAM 从 92 KB 提升到 157 KB。
+- Wi-Fi 缓冲按 ESP-NOW 实际需要收紧（76 → 59 KB）。
+- Wi-Fi 与 BLE 按页面互斥：进 BLE 页先释放 Wi-Fi 驱动，回菜单重建（约 0.3 秒）。
+- 注入任务钉到核心 1、优先级 8；pps 上限 200 → 2000，最小间隔 5 ms → 1 ms，
+  信道跳频 200 ms → 100 ms；CLONE/BEACON/PROBE 速率提升到 800 pps。
+
+### 修复
+- **语音发不出去**：改为音频优先初始化，`audio_init()` 失败会重试并打印错误，不再静默跳过 `voice_init()`。
+- **BLE 二次进入必崩**（`vQueueDelete` LoadProhibited）：`ble_time_stop()` 移除
+  `esp_bt_mem_release(ESP_BT_MODE_BLE)`——它会永久释放蓝牙静态内存池，导致再次初始化时清理野指针。
+- **SAVE PCAP 卡约 30 秒**：首次挂载 SPIFFS 会整片格式化，改为后台挂载 + 单次打开批量写。
+- **PORTAL 不自动弹窗**：为系统连通性探测端点返回 302 重定向。
+- **CSA/CLONE 打不到目标**：锁定信道时只改变量未切换射频；`fixed_ch` 不复位导致后续攻击沿用旧信道。
+- **netif 泄漏**：`esp_netif_create_default_wifi_ap()` 每次 init 都新建，加静态标志位。
+- **PROBE 全部失败**：探测请求是客户端身份帧，必须走 `WIFI_IF_STA`（改后 46/46 成功）。
+- **工具箱重启**：菜单对象撑爆 LVGL 池，改为分页 + 单标签行。
+- **UI 溢出**：实测面板可用高度约 300 px（非 320），页脚与翻页条按 300 重排；
+  `▼` 字形缺失改为 `LV_SYMBOL_DOWN`；启动器副标题由截断改为换行。
+- **中文 SSID 显示为方块**：LVGL 无中文字形，属已知限制。
 
 ### 文档 / 网站
+- 新增主介绍视频：<https://www.bilibili.com/video/BV1sH19zoEpb/>（原 v1.1 实测视频保留为早期记录）。
+- 新增实物照片与概念图，README 中明确区分「真实照片 / AI 概念图」。
+- 新增 `docs/工具箱手册.md`：15 个工具的原理、操作与实测结论。
+- 项目边界说明更新：工具箱为主动功能，仅限授权测试；deauth 因驱动白名单不可用，改用 BSSID 克隆。
 - 烧录页改成主站浅色风格，压缩为烧录、固件下载、3D 外壳、排错四块。
 - 新增 3D 打印外壳源文件 `hardware/case/`：STEP、Fusion 360 F3D、分件渲染、板子尺寸图。
-- 烧录页新增外壳区块，可直接下载 STEP / F3D / 尺寸图。
 - README、硬件说明、烧录文档和开源清单同步外壳与部署说明。
 
 ## v1.1.0 (2026-11-29) — Open Source Edition
