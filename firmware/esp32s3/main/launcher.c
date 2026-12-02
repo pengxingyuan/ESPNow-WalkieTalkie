@@ -45,6 +45,7 @@ static lv_obj_t *s_scr;
 static lv_obj_t *s_footer;
 static lv_obj_t *s_card_walkie;
 static lv_obj_t *s_card_tool;
+static lv_obj_t *s_card_assist;
 
 static uint32_t s_timeout_ms = 10000;
 static uint32_t s_left_ms;
@@ -109,24 +110,31 @@ static void pick_toolkit(lv_event_t *e)
     app_mode_enter(APP_MODE_TOOLKIT);
 }
 
+static void pick_assist(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    if (!input_ready()) return;
+    app_mode_enter(APP_MODE_ASSIST);
+}
+
 static void card_build(lv_obj_t **out, lv_coord_t y, const char *symbol,
                        const char *title, const char *sub, uint32_t accent,
                        lv_event_cb_t cb)
 {
-    lv_obj_t *box = l_box(s_scr, 8, y, SCR_W - 16, 100, 10, COL_CARD, COL_LINE);
+    lv_obj_t *box = l_box(s_scr, 8, y, SCR_W - 16, 78, 10, COL_CARD, COL_LINE);
     lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_ext_click_area(box, 6);
     lv_obj_set_style_border_color(box, lv_color_hex(accent), LV_STATE_PRESSED);
     lv_obj_set_style_bg_color(box, lv_color_hex(0x1B1B1B), LV_STATE_PRESSED);
 
     lv_obj_t *ic = l_label(box, symbol, accent, f_big);
-    lv_obj_set_pos(ic, 14, 24);
+    lv_obj_set_pos(ic, 12, 20);
 
     lv_obj_t *t = l_label(box, title, COL_TEXT, f_mid);
-    lv_obj_set_pos(t, 58, 26);
+    lv_obj_set_pos(t, 54, 14);
 
     lv_obj_t *s = l_label(box, sub, COL_MUTED, f_small);
-    lv_obj_set_pos(s, 58, 52);
+    lv_obj_set_pos(s, 54, 38);
     /* 原来用 LV_LABEL_LONG_DOT + 150px 固定宽，长一点的副标题会被截成省略号
      * （看起来就是"显示不全"）。改成换行，卡片内高度足够放两行。 */
     lv_obj_set_width(s, 158);
@@ -160,7 +168,7 @@ static void tick_cb(lv_timer_t *t)
 #if LAUNCHER_FORCE_MODE
         app_mode_enter((app_mode_t)LAUNCHER_FORCE_MODE);
 #else
-        app_mode_enter(APP_MODE_WALKIE);
+        app_mode_enter(app_mode_saved());
 #endif
         return;
     }
@@ -195,17 +203,19 @@ void launcher_build(void)
     lv_obj_t *hdr = l_label(s_scr, "SELECT MODE", COL_ACCENT, f_mid);
     lv_obj_set_width(hdr, SCR_W);
     lv_obj_set_style_text_align(hdr, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(hdr, 0, 14);
+    lv_obj_set_pos(hdr, 0, 4);
 
-    card_build(&s_card_walkie, 44, LV_SYMBOL_AUDIO, "WALKIE-TALKIE",
+    card_build(&s_card_walkie, 30, LV_SYMBOL_AUDIO, "WALKIE-TALKIE",
                "ESP-NOW radio, voice + text", COL_ACCENT, pick_walkie);
-    card_build(&s_card_tool, 150, LV_SYMBOL_WIFI, "RF TOOLKIT",
+    card_build(&s_card_tool, 114, LV_SYMBOL_WIFI, "RF TOOLKIT",
                "ESP32-DIV attack tools", COL_WARN, pick_toolkit);
+    card_build(&s_card_assist, 198, LV_SYMBOL_KEYBOARD, "CAIBUDIAN",
+               "remote console over BLE", 0x39FF14, pick_assist);
 
     s_footer = l_label(s_scr, "", COL_MUTED, f_small);
     lv_obj_set_width(s_footer, SCR_W);
     lv_obj_set_style_text_align(s_footer, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(s_footer, 0, UI_USABLE_H - 26);
+    lv_obj_set_pos(s_footer, 0, UI_USABLE_H - 20);
 
     s_left_ms = s_timeout_ms;
     update_footer();

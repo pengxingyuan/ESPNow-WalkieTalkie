@@ -10,7 +10,10 @@
 #include "nvs.h"
 
 #include "app_ui.h"
+#include "assist.h"
 #include "ble_hid.h"
+#include "ble_link.h"
+#include "console_ui.h"
 #include "ble_time.h"
 #include "div_atk.h"
 #include "div_ble.h"
@@ -52,7 +55,7 @@ static app_mode_t mode_load(void)
         }
         nvs_close(h);
     }
-    if (v != APP_MODE_WALKIE && v != APP_MODE_TOOLKIT) {
+    if (v != APP_MODE_WALKIE && v != APP_MODE_TOOLKIT && v != APP_MODE_ASSIST) {
         v = APP_MODE_WALKIE;
     }
     return (app_mode_t)v;
@@ -123,6 +126,11 @@ app_mode_t app_mode_get(void)
     return s_mode;
 }
 
+app_mode_t app_mode_saved(void)
+{
+    return mode_load();
+}
+
 bool app_mode_enter(app_mode_t mode)
 {
     if (mode == s_mode && (mode == APP_MODE_WALKIE || mode == APP_MODE_TOOLKIT)) {
@@ -147,6 +155,25 @@ bool app_mode_enter(app_mode_t mode)
         toolbox_build_once(launcher_screen());
         toolbox_open();
         ESP_LOGI(TAG, "mode: TOOLKIT (radio released by link)");
+        return true;
+
+    case APP_MODE_ASSIST:
+        release_radio();
+        /* BLE 与 Wi-Fi 抢内部 RAM，进远程台必须先整块放掉 Wi-Fi 驱动。 */
+        net_link_radio_release();
+        if (!ble_link_start()) {
+            ESP_LOGE(TAG, "mode: ASSIST failed (BLE unavailable), back to walkie");
+            net_link_radio_prepare();
+            net_link_start();
+            s_mode = APP_MODE_WALKIE;
+            ui_app_show_main();
+            return false;
+        }
+        assist_enter();
+        s_mode = APP_MODE_ASSIST;
+        mode_save(s_mode);
+        console_ui_show();
+        ESP_LOGI(TAG, "mode: ASSIST (BLE advertising, Wi-Fi released)");
         return true;
 
     case APP_MODE_LAUNCHER:

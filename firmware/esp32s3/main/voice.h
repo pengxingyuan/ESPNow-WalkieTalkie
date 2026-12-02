@@ -12,6 +12,12 @@
 extern "C" {
 #endif
 
+/** 语音发往哪里：对讲机走 ESP-NOW，远程台走 BLE。 */
+typedef enum {
+    VOICE_SINK_ESPNOW = 0,
+    VOICE_SINK_BLE,
+} voice_sink_t;
+
 /** Create RX queue + TX/RX tasks (call after audio_init and net_link_init) */
 void voice_init(void);
 
@@ -33,6 +39,9 @@ uint8_t voice_get_level(void);
 bool voice_is_ready(void);
 uint32_t voice_get_tx_count(void);
 uint32_t voice_get_mic_errors(void);
+
+/** 切换发送通道；persona 随 BLE 帧带给电脑（0=小不点 1=小菜菜）。 */
+void voice_set_sink(voice_sink_t sink, uint8_t persona);
 
 #ifdef __cplusplus
 }

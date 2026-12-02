@@ -26,6 +26,7 @@
 
 #include "app_ui.h"
 #include "app_mode.h"
+#include "assist.h"
 #include "launcher.h"
 #include "net_link.h"
 #include "power.h"
@@ -95,12 +96,20 @@ static void on_send_text(const char *text)
 static void on_ptt_start(void)
 {
     ESP_LOGI(TAG, "PTT start (TALK)");
+    if (app_mode_get() == APP_MODE_ASSIST) {
+        assist_ptt_start();
+        return;
+    }
     voice_ptt_start();
 }
 
 static void on_ptt_stop(void)
 {
     ESP_LOGI(TAG, "PTT stop (release)");
+    if (app_mode_get() == APP_MODE_ASSIST) {
+        assist_ptt_stop();
+        return;
+    }
     voice_ptt_stop();
 }
 
@@ -186,6 +195,7 @@ void app_main(void)
     }
     if (aerr == ESP_OK) {
         voice_init();
+        assist_init();
         ESP_LOGI(TAG, "audio+voice ready");
     } else {
         ESP_LOGE(TAG, "audio_init FAILED: %s -- voice disabled!", esp_err_to_name(aerr));

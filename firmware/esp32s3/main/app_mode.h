@@ -19,12 +19,16 @@ typedef enum {
     APP_MODE_LAUNCHER,   /**< mode selection screen, radio released */
     APP_MODE_WALKIE,     /**< ESP-NOW voice/text, channel 6 */
     APP_MODE_TOOLKIT,    /**< ESP32-DIV toolkit, radio owned by div_* modules */
+    APP_MODE_ASSIST,     /**< CAIBUDIAN remote console over BLE (Wi-Fi released) */
 } app_mode_t;
 
 /** Restore the last used mode from NVS (does not switch anything yet). */
 void app_mode_init(void);
 
 app_mode_t app_mode_get(void);
+
+/** 上次保存的模式（重启后 launcher 超时用它，默认 WALKIE）。 */
+app_mode_t app_mode_saved(void);
 
 /** Switch mode. Stops the previous owner, starts the new one. */
 bool app_mode_enter(app_mode_t mode);

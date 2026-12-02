@@ -21,10 +21,15 @@
 
 #include "adpcm.h"
 #include "audio.h"
+#include "ble_link.h"
 #include "net_link.h"
 #include "noise_suppress.h"
 
 static const char *TAG = "VOICE";
+
+/* 发送通道：默认 ESP-NOW（对讲机），远程台模式切到 BLE。 */
+static voice_sink_t s_sink = VOICE_SINK_ESPNOW;
+static uint8_t s_persona;
 
 #define FRAME_SAMPLES   320 /* 20 ms @ 16 kHz */
 #define FRAME_BYTES     (FRAME_SAMPLES / 2)
@@ -99,6 +104,18 @@ static esp_err_t send_voice_pkt(uint8_t flags, const adpcm_state_t *state,
 {
     if (len > FRAME_BYTES) {
         return ESP_ERR_INVALID_ARG;
+    }
+    if (s_sink == VOICE_SINK_BLE) {
+        uint8_t type = BLE_FRAME_AUDIO_DATA;
+        if (flags & VOICE_FLAG_START) {
+            type = BLE_FRAME_AUDIO_START;
+        } else if (flags & VOICE_FLAG_END) {
+            type = BLE_FRAME_AUDIO_END;
+        }
+        int16_t pred = state ? state->pred : 0;
+        int8_t index = state ? (int8_t)state->index : 0;
+        uint16_t seq = s_tx_seq++;
+        return ble_link_send_audio(type, s_persona, seq, pred, index, data, len);
     }
     s_payload[0] = (uint8_t)(s_tx_seq & 0xFF);
     s_payload[1] = (uint8_t)(s_tx_seq >> 8);
@@ -282,6 +299,12 @@ void voice_rx_push(const uint8_t *data, uint16_t len)
     pkt.len = (len > MAX_PAYLOAD) ? MAX_PAYLOAD : len;
     memcpy(pkt.data, data, pkt.len);
     xQueueSend(s_rx_q, &pkt, 0);
+}
+
+void voice_set_sink(voice_sink_t sink, uint8_t persona)
+{
+    s_sink = sink;
+    s_persona = persona ? 1 : 0;
 }
 
 bool voice_is_tx_active(void)
