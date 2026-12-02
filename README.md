@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.3.0-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.1-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -36,6 +36,9 @@ B 站：**<https://www.bilibili.com/video/BV1f91rzjELf/>**
 > 这一版**没有加新工具**，只做了两件事：把界面重做，把被动工具里
 > 「看着能用、实际不工作」的问题全部修掉。
 
+**v1.3.1 追加**：新增 **蓝牙鼠标** —— 触摸屏当触控板，拖动移动、轻点单击、侧边滚轮，
+替换掉原来那个几乎没有效果的 `BLE JAM`。鼠标和键盘互斥，切换时会重连一次蓝牙。
+
 | 变化 | 说明 |
 |---|---|
 | **界面重做** | 菜单改成整块实色横条；**被动页冷色 / 主动页暖色**，扫一眼就知道哪些按钮会发信号 |
@@ -46,7 +49,7 @@ B 站：**<https://www.bilibili.com/video/BV1f91rzjELf/>**
 | **BLE 键盘修好** | 修掉 Windows 报「驱动程序有问题」、连上几秒就掉的问题；配对后直接在触摸屏上打字，支持 Ctrl |
 | **蓝牙对时修好** | `ESPNow-Clock` 之前**从来没广播出去过**，现在能被扫到 |
 
-完整清单：[CHANGELOG.md](CHANGELOG.md) · 发布页：[v1.3.0](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.3.0)
+完整清单：[CHANGELOG.md](CHANGELOG.md) · 发布页：[v1.3.1](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.3.1)
 
 ## 实物与概念图
 
@@ -141,6 +144,7 @@ B 站：**<https://www.bilibili.com/video/BV1f91rzjELf/>**
 | 主动 | BLE JAM | 蓝牙广播轰炸 | ⚠️ 本硬件受限于约 2.6% 占空比 |
 | 主动 | BLE SPOOF | 伪造 Apple / AirTag / Fast Pair 广播 | ✅ 实测 iOS 弹窗 |
 | 主动 | BLE DUCKY | 蓝牙键盘（触摸屏直接打字，支持 Ctrl） | ✅ 已配对可打字 |
+| 主动 | **BLE MOUSE** | **蓝牙鼠标**（横屏触控板，拖动移动 / 轻点单击 / 滚轮） | ✅ 与键盘互斥 |
 
 原理、操作和实测数据：[docs/工具箱手册.md](docs/工具箱手册.md)。
 

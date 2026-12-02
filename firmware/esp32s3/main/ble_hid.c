@@ -49,14 +49,12 @@ static const ble_uuid16_t uuid_dsc_ref   = BLE_UUID16_INIT(0x2908);
 
 /* ───────────────────────── report map ───────────────────────── */
 
-/* 标准 Boot Keyboard 报告描述符，**只声明一个输入报告**。
+/* 标准 Boot Keyboard 报告描述符，**只声明一个输入报告，不带 Report ID**。
  *
- * 原来还声明了一个 1 字节的 LED 输出报告，但没有提供对应的 Output Report
- * 特征（0x2A4D + Report Reference 类型 0x02）。Windows 的 HID-over-GATT 驱动
- * 会按描述符逐个去找 Report 特征，对不上就判"此设备的驱动程序有问题"。
- *
- * 去掉 LED 输出之后，描述符和特征就一一对应了。代价只是 Caps Lock 指示灯
- * 不再受主机控制 —— 对一块触屏键盘来说无所谓。 */
+ * 注意：不要为了加鼠标给这里塞 Report ID。HID 规范要求一个设备的所有报告
+ * 要么全有 ID 要么全没有，所以改键盘就会改变主机看到的描述符，
+ * 现有已配对的键盘可能失效。鼠标走独立的一套 profile（另一个服务定义），
+ * 由 ble_hid_set_mode() 在 host sync 之前选，两者互斥。 */
 static const uint8_t s_report_map[] = {
     0x05, 0x01,        /* Usage Page (Generic Desktop) */
     0x09, 0x06,        /* Usage (Keyboard) */
@@ -83,6 +81,41 @@ static const uint8_t s_report_map[] = {
     0xC0,              /* End Collection */
 };
 
+/* 鼠标 profile 的报告描述符：单个输入报告，4 字节，不带 Report ID。
+ * 和键盘 profile 互斥，由 H.mode 在 host sync 之前选定。
+ *   [0] 按键位   bit0 左键 / bit1 右键 / bit2 中键
+ *   [1] X 相对位移  [2] Y 相对位移  [3] 滚轮
+ */
+static const uint8_t s_mouse_map[] = {
+    0x05, 0x01,        /* Usage Page (Generic Desktop) */
+    0x09, 0x02,        /* Usage (Mouse) */
+    0xA1, 0x01,        /* Collection (Application) */
+    0x09, 0x01,        /*   Usage (Pointer) */
+    0xA1, 0x00,        /*   Collection (Physical) */
+    0x05, 0x09,        /*     Usage Page (Button) */
+    0x19, 0x01,        /*     Usage Minimum (1) */
+    0x29, 0x03,        /*     Usage Maximum (3) */
+    0x15, 0x00,        /*     Logical Minimum (0) */
+    0x25, 0x01,        /*     Logical Maximum (1) */
+    0x95, 0x03,        /*     Report Count (3) */
+    0x75, 0x01,        /*     Report Size (1) */
+    0x81, 0x02,        /*     Input (Data, Variable) - 三个按键位 */
+    0x95, 0x01,        /*     Report Count (1) */
+    0x75, 0x05,        /*     Report Size (5) */
+    0x81, 0x03,        /*     Input (Constant) - 补足 1 字节 */
+    0x05, 0x01,        /*     Usage Page (Generic Desktop) */
+    0x09, 0x30,        /*     Usage (X) */
+    0x09, 0x31,        /*     Usage (Y) */
+    0x09, 0x38,        /*     Usage (Wheel) */
+    0x15, 0x81,        /*     Logical Minimum (-127) */
+    0x25, 0x7F,        /*     Logical Maximum (127) */
+    0x75, 0x08,        /*     Report Size (8) */
+    0x95, 0x03,        /*     Report Count (3) */
+    0x81, 0x06,        /*     Input (Data, Variable, Relative) */
+    0xC0,              /*   End Collection (Physical) */
+    0xC0,              /* End Collection (Application) */
+};
+
 static const uint8_t s_hid_info[4] = {0x11, 0x01, 0x00, 0x02}; /* v1.11, no country, flags */
 
 /* ───────────────────────── state ───────────────────────── */
@@ -91,6 +124,7 @@ static struct {
     bool started;
     uint16_t conn_handle;
     uint16_t report_handle;
+    ble_hid_mode_t mode;       /* 当前 profile：键盘 / 鼠标，二者互斥 */
     bool secured;
     bool has_script;           /* /spiffs/ducky 里有脚本才自动执行 */
     const char *script;
@@ -181,6 +215,12 @@ static int hid_access(uint16_t conn_handle, uint16_t attr_handle,
                    ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
     if (ble_uuid_cmp(uuid, &uuid_chr_map.u) == 0) {
+        /* 按当前 profile 决定回哪份报告描述符。服务结构两者相同，
+         * 只有这一份数据不同，所以不需要两套服务定义。 */
+        if (H.mode == BLE_HID_MODE_MOUSE) {
+            return os_mbuf_append(ctxt->om, s_mouse_map, sizeof(s_mouse_map)) == 0
+                       ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+        }
         return os_mbuf_append(ctxt->om, s_report_map, sizeof(s_report_map)) == 0
                    ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
@@ -329,6 +369,55 @@ bool ble_hid_type_char(char c)
 bool ble_hid_send_key(uint8_t mod, uint8_t key)
 {
     return send_report(mod, key);
+}
+
+/* ───────────────────────── 鼠标 ───────────────────────── */
+
+static bool mouse_send(uint8_t buttons, int8_t dx, int8_t dy, int8_t dz)
+{
+    if (H.conn_handle == 0 || H.report_handle == 0) return false;
+    if (H.mode != BLE_HID_MODE_MOUSE) return false;
+
+    uint8_t m[4] = { buttons, (uint8_t)dx, (uint8_t)dy, (uint8_t)dz };
+    struct os_mbuf *om = ble_hs_mbuf_from_flat(m, sizeof(m));
+    if (om == NULL) return false;
+    return ble_gatts_notify_custom(H.conn_handle, H.report_handle, om) == 0;
+}
+
+bool ble_hid_mouse_move(int8_t dx, int8_t dy)
+{
+    return mouse_send(0, dx, dy, 0);
+}
+
+bool ble_hid_mouse_buttons(uint8_t mask)
+{
+    return mouse_send((uint8_t)(mask & 0x07), 0, 0, 0);
+}
+
+bool ble_hid_mouse_click(uint8_t button, uint16_t hold_ms)
+{
+    uint8_t m = (button == 2) ? 0x02 : 0x01;
+    if (!mouse_send(m, 0, 0, 0)) return false;
+    vTaskDelay(pdMS_TO_TICKS(hold_ms ? hold_ms : 120));
+    return mouse_send(0, 0, 0, 0);
+}
+
+bool ble_hid_mouse_wheel(int8_t dz)
+{
+    if (!mouse_send(0, 0, 0, dz)) return false;
+    vTaskDelay(pdMS_TO_TICKS(20));
+    return mouse_send(0, 0, 0, 0);
+}
+
+void ble_hid_set_mode(ble_hid_mode_t m)
+{
+    H.mode = m;
+    ESP_LOGW(TAG, "HID profile -> %s", (m == BLE_HID_MODE_MOUSE) ? "mouse" : "keyboard");
+}
+
+ble_hid_mode_t ble_hid_mode(void)
+{
+    return H.mode;
 }
 
 static void type_char(char c)
@@ -564,8 +653,10 @@ bool ble_hid_start(void)
         ESP_LOGE(TAG, "HID input report not found -- service missing");
     }
 
-    ble_svc_gap_device_appearance_set(0x03C1);
-    ble_svc_gap_device_name_set("BT Keyboard");
+    bool is_mouse = (H.mode == BLE_HID_MODE_MOUSE);
+
+    ble_svc_gap_device_appearance_set(is_mouse ? 0x03C2 : 0x03C1);
+    ble_svc_gap_device_name_set(is_mouse ? "BT Mouse" : "BT Keyboard");
 
     /* 有脚本文件才启用自动执行；没有就纯键盘 */
     {
@@ -589,14 +680,25 @@ bool ble_hid_start(void)
      *
      * 手写 31 字节上限内的 AD 结构，用 ble_gap_adv_set_data() 更稳
      * （工具箱的 spoof 页走的就是这条，实测可用）。 */
-    static const uint8_t s_hid_adv[] = {
+    static const uint8_t s_hid_adv_kb[] = {
         0x02, 0x01, 0x06,                          /* Flags: 可发现 + 不支持 BR/EDR */
         0x03, 0x19, 0xC1, 0x03,                    /* Appearance: 0x03C1 HID 键盘 */
         0x0C, 0x09,                                /* 完整名字，长度 12 */
         'B', 'T', ' ', 'K', 'e', 'y', 'b', 'o', 'a', 'r', 'd',
     };
+    /* 鼠标用不同的名字和外观值（0x03C2 = HID 鼠标）。
+     * 名字必须区分开：主机按名字缓存设备，同名会让它沿用旧的 HID 描述符。 */
+    static const uint8_t s_hid_adv_mouse[] = {
+        0x02, 0x01, 0x06,
+        0x03, 0x19, 0xC2, 0x03,                    /* Appearance: 0x03C2 HID 鼠标 */
+        0x09, 0x09,                                /* 完整名字，长度 9 */
+        'B', 'T', ' ', 'M', 'o', 'u', 's', 'e',
+    };
 
-    int arc = ble_gap_adv_set_data(s_hid_adv, sizeof(s_hid_adv));
+    const uint8_t *adv = is_mouse ? s_hid_adv_mouse : s_hid_adv_kb;
+    size_t adv_len = is_mouse ? sizeof(s_hid_adv_mouse) : sizeof(s_hid_adv_kb);
+
+    int arc = ble_gap_adv_set_data(adv, adv_len);
     if (arc != 0) {
         ESP_LOGE(TAG, "adv data rc=%d", arc);
         H.started = false;
@@ -620,7 +722,9 @@ bool ble_hid_start(void)
         return false;
     }
 
-    ESP_LOGW(TAG, "HID keyboard advertising as 'BT Keyboard'");
+    ESP_LOGW(TAG, "HID %s advertising as '%s'",
+             is_mouse ? "mouse" : "keyboard",
+             is_mouse ? "BT Mouse" : "BT Keyboard");
     return true;
 }
 

@@ -72,6 +72,7 @@ static const char *TAG = "TOOLBOX";
 static const lv_font_t *f_small;
 static const lv_font_t *f_mid;
 static const lv_font_t *f_big;
+static const lv_font_t *f_tiny;   /* 14px：PORTAL 捕获列表这种要放长字符串的地方用 */
 
 static lv_obj_t *s_ret;              /* where the menu's BACK goes */
 static lv_obj_t *s_menu;
@@ -190,6 +191,7 @@ typedef enum {
     TB_MON,
     TB_BLE_SCAN,
     TB_BLE_JAM,
+    TB_BLE_MOUSE,
     TB_BLE_SPOOF,
     TB_BLE_SKIM,
     TB_BLE_DUCKY,
@@ -1095,6 +1097,31 @@ static char s_portal_pick[PORTAL_PICK_MAX][33];
 static int  s_portal_pick_n;
 static bool s_portal_picking;      /* 下半区当前显示候选列表而不是捕获记录 */
 
+/* 列表行色：一行一个颜色，用颜色区分条目，不再编号。
+ * 抓到的第一笔永远在最上面（红色），往下依次递减。 */
+static const uint32_t k_portal_row_col[PORTAL_ROWS] = {
+    0xE03B3B,   /* 红 */
+    0xE87B2C,   /* 橙 */
+    0xE0A81E,   /* 琥珀 */
+    0x14B5A5,   /* 青 */
+    0x1F7BE0,   /* 蓝 */
+};
+
+/* 有内容 = 实色底 + 白字；空行 = 透明底 + 灰字 */
+static void portal_row_paint(int i, bool filled)
+{
+    if (i < 0 || i >= PORTAL_ROWS || s_portal_rows[i] == NULL) return;
+
+    lv_obj_set_style_bg_opa(s_portal_rows[i], filled ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    if (filled) {
+        lv_obj_set_style_bg_color(s_portal_rows[i],
+                                  lv_color_hex(k_portal_row_col[i]), 0);
+        lv_obj_set_style_text_color(s_portal_rows[i], lv_color_hex(0xFFFFFF), 0);
+    } else {
+        lv_obj_set_style_text_color(s_portal_rows[i], lv_color_hex(COL_MUTED), 0);
+    }
+}
+
 /* 扫描候选的临时数组，放静态区 -- 32 条接近 1.4KB，别压主循环的栈 */
 typedef struct {
     char   ssid[33];
@@ -1338,10 +1365,18 @@ static void tb_build_portal(void)
     lv_obj_set_pos(s_portal_cap_n, 0, 0);
 
     for (int i = 0; i < PORTAL_ROWS; i++) {
-        s_portal_rows[i] = tb_label(cap, "", COL_TEXT, f_small);
-        lv_obj_set_width(s_portal_rows[i], 200);
+        /* 14px 字体：行宽只有 200px，16px 放不下「账号 / 密码」 */
+        s_portal_rows[i] = tb_label(cap, "", COL_TEXT, f_tiny);
+        /* 整行做成实色条：背景色由 tb_refresh_portal 按行号赋，
+         * 空行背景透明。文字固定白色，靠背景区分行，不再编号。 */
+        lv_obj_set_size(s_portal_rows[i], 206, 17);
+        lv_obj_set_style_bg_opa(s_portal_rows[i], LV_OPA_TRANSP, 0);
+        lv_obj_set_style_radius(s_portal_rows[i], 5, 0);
+        lv_obj_set_style_pad_left(s_portal_rows[i], 8, 0);
+        lv_obj_set_style_pad_ver(s_portal_rows[i], 0, 0);
+        lv_obj_set_style_text_color(s_portal_rows[i], lv_color_hex(0xFFFFFF), 0);
         lv_label_set_long_mode(s_portal_rows[i], LV_LABEL_LONG_DOT);
-        lv_obj_set_pos(s_portal_rows[i], 0, 20 + i * 18);
+        lv_obj_set_pos(s_portal_rows[i], 0, 20 + i * 19);
         /* 点一行 = 选中那个开放网络当门户名 */
         lv_obj_add_flag(s_portal_rows[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_ext_click_area(s_portal_rows[i], 6);
@@ -1377,11 +1412,13 @@ static void tb_refresh_portal(void)
             for (int i = 0; i < PORTAL_ROWS; i++) {
                 if (i >= s_portal_pick_n) {
                     lv_label_set_text(s_portal_rows[i], "");
+                    portal_row_paint(i, false);
                     continue;
                 }
                 char disp[40];
                 tb_ssid_text(disp, sizeof(disp), s_portal_pick[i]);
-                lv_label_set_text_fmt(s_portal_rows[i], "%d  %.26s", i + 1, disp);
+                lv_label_set_text_fmt(s_portal_rows[i], "%s", disp);
+                portal_row_paint(i, true);
             }
         } else {
             if (s_portal_cap_n != NULL) {
@@ -1397,11 +1434,16 @@ static void tb_refresh_portal(void)
                 if (i >= n) {
                     lv_label_set_text(s_portal_rows[i],
                                       (i == 0 && n == 0) ? "-- none yet --" : "");
+                    portal_row_paint(i, false);
                 } else if (h[i].pass[0] != '\0') {
-                    lv_label_set_text_fmt(s_portal_rows[i], "%d %.15s / %.15s",
-                                          i + 1, h[i].user, h[i].pass);
+                    /* 不再预先把字段截到 15 字符，交给行宽和 LV_LABEL_LONG_DOT
+                     * 去截：能放下多少显示多少，放不下末尾自动变省略号。 */
+                    lv_label_set_text_fmt(s_portal_rows[i], "%s / %s",
+                                          h[i].user, h[i].pass);
+                    portal_row_paint(i, true);
                 } else {
-                    lv_label_set_text_fmt(s_portal_rows[i], "%d %.28s", i + 1, h[i].user);
+                    lv_label_set_text_fmt(s_portal_rows[i], "%s", h[i].user);
+                    portal_row_paint(i, true);
                 }
             }
         }
@@ -1722,6 +1764,97 @@ static void tb_refresh_ble_jam(void)
                 (unsigned long)div_ble_adv_sent());
 }
 
+/* ---------------- BLE mouse（横屏触摸板） ---------------- */
+
+static bool s_mouse_pad_open;
+static bool s_mouse_auto_done;   /* 本次连接已经自动弹过触摸板 */
+
+static void tb_mouse_move_cb(int8_t dx, int8_t dy)  { ble_hid_mouse_move(dx, dy); }
+static void tb_mouse_click_cb(uint8_t b)            { ble_hid_mouse_click(b, 120); }
+static void tb_mouse_wheel_cb(int8_t d)             { ble_hid_mouse_wheel(d); }
+
+/* 触摸板上的 DISC：断链 + 停止广播 + 回到竖屏。
+ * 停止广播很关键 —— 否则主机会立刻自动重连，触摸板又弹回来。 */
+static void tb_mouse_disconnect_cb(void)
+{
+    s_mouse_pad_open = false;
+    s_mouse_auto_done = false;
+    ui_app_close_mouse();
+    ble_hid_stop();
+}
+
+static const ui_mouse_cb_t s_mouse_cbs = {
+    .move  = tb_mouse_move_cb,
+    .click = tb_mouse_click_cb,
+    .wheel = tb_mouse_wheel_cb,
+    .disc  = tb_mouse_disconnect_cb,
+};
+
+static void tb_mouse_open_pad(void)
+{
+    s_mouse_pad_open = true;
+    ui_app_open_mouse(&s_mouse_cbs);
+}
+
+static void tb_mouse_pad_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    tb_mouse_open_pad();
+}
+
+static void tb_mouse_start_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    atk_statusf(ble_hid_start() ? "PAIR 'BT Mouse' NOW" : "BLE NOT AVAILABLE");
+}
+
+static void tb_mouse_stop_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    ble_hid_stop();
+    s_mouse_pad_open = false;
+    s_mouse_auto_done = false;
+    atk_statusf("STOPPED");
+}
+
+static void tb_build_ble_mouse(void)
+{
+    s_atk_status = tb_label(s_tool_body, "IDLE", COL_WARN, f_small);
+    lv_obj_set_pos(s_atk_status, 8, 34);
+
+    tb_button(s_tool_body, 8, 56, 68, 30, "START", COL_ACCENT, tb_mouse_start_cb);
+    tb_button(s_tool_body, 82, 56, 68, 30, "STOP", COL_TEXT, tb_mouse_stop_cb);
+    tb_button(s_tool_body, 156, 56, 76, 30, "PAD", COL_DANGER, tb_mouse_pad_cb);
+
+    s_mouse_pad_open = false;
+    s_mouse_auto_done = false;
+}
+
+static void tb_refresh_ble_mouse(void)
+{
+    /* 用户按了触摸板上的 X */
+    if (s_mouse_pad_open && !ui_app_mouse_active()) {
+        s_mouse_pad_open = false;
+    }
+
+    if (!ble_hid_connected()) {
+        s_mouse_auto_done = false;
+        if (s_mouse_pad_open) {
+            s_mouse_pad_open = false;
+            ui_app_close_mouse();
+        }
+        atk_statusf("%s", ble_hid_status());
+        return;
+    }
+
+    /* 连上后自动弹一次触摸板；用户关掉就不再烦他，等下次重连 */
+    if (!s_mouse_auto_done) {
+        s_mouse_auto_done = true;
+        tb_mouse_open_pad();
+    }
+    atk_statusf("CONNECTED  drag / tap");
+}
+
 /* spoof: 每种载荷一个按钮，点了就起对应的轮播 */
 static void tb_spoof_kind_cb(lv_event_t *e)
 {
@@ -1978,6 +2111,7 @@ static const char *tb_tool_name(tb_screen_id_t id)
     case TB_CAPTURE: return "WPA CAP";
     case TB_BLE_SCAN:  return "BLE SCAN";
     case TB_BLE_JAM:   return "BLE JAM";
+    case TB_BLE_MOUSE: return "BLE MOUSE";
     case TB_BLE_SPOOF: return "BLE SPOOF";
     case TB_BLE_SKIM:  return "SKIMMER";
     case TB_BLE_DUCKY: return "BLE DUCKY";
@@ -1989,8 +2123,8 @@ static const char *tb_tool_name(tb_screen_id_t id)
 /* BLE 与 Wi-Fi 在 ESP32-S3 上装不进同一块内部 RAM，工具箱里按页面互斥取用。 */
 static bool tb_is_ble_page(tb_screen_id_t id)
 {
-    return id == TB_BLE_SCAN || id == TB_BLE_JAM || id == TB_BLE_SPOOF ||
-           id == TB_BLE_SKIM || id == TB_BLE_DUCKY;
+    return id == TB_BLE_SCAN || id == TB_BLE_JAM || id == TB_BLE_MOUSE ||
+           id == TB_BLE_SPOOF || id == TB_BLE_SKIM || id == TB_BLE_DUCKY;
 }
 
 /* ───────── 每个工具页底部的可滚动说明 ─────────
@@ -2098,6 +2232,15 @@ static const char *tb_desc_text(tb_screen_id_t id)
                "stutter, cut out, or drop.\n\n"
                "It hits everything in the room, including your own "
                "gear. Keep it short.";
+    case TB_BLE_MOUSE:
+        return "Turns this screen into a Bluetooth mouse.\n\n"
+               "Pair it from a PC, then press PAD: the screen flips to a "
+               "landscape touchpad.\n\n"
+               "Drag to move the cursor. A short tap is a left click. The "
+               "buttons on the right are left, right and scroll.\n\n"
+               "The keyboard and the mouse cannot be used at the same "
+               "time. Switching between those two pages restarts Bluetooth, "
+               "so the PC will drop and reconnect.";
     case TB_BLE_SPOOF:
         return "Makes phones nearby pop up fake dialogs.\n\n"
                "Every 400 ms it changes identity, so the phone thinks "
@@ -2219,6 +2362,15 @@ static const char *tb_desc_tech(tb_screen_id_t id)
                "The ESP32-S3 controller refuses extended advertising "
                "data at every payload size, so this path is capped at "
                "roughly 2.6% duty cycle on this hardware.";
+    case TB_BLE_MOUSE:
+        return "HID over GATT mouse on the same service skeleton as the "
+               "keyboard. Report map: 3 button bits + 5 padding bits, then "
+               "X, Y and wheel as relative int8.\n\n"
+               "Profile is chosen before the NimBLE host syncs, because the "
+               "GATT table is locked at that point. Switching profile tears "
+               "the host down and rebuilds it.\n\n"
+               "Touchpad sends the delta from lv_indev_get_vect(), scaled 2x, "
+               "clamped to +/-127.";
     case TB_BLE_SPOOF:
         return "Rotates the advert every 400 ms and gives each burst a "
                "new random MAC, so a phone treats every one as another "
@@ -2291,6 +2443,24 @@ static void tb_open_tool(tb_screen_id_t id)
         s_ducky_lost = 0;
         ui_app_close_typing();
     }
+    /* 触摸板同理 */
+    if (s_mouse_pad_open) {
+        s_mouse_pad_open = false;
+        s_mouse_auto_done = false;
+        ui_app_close_mouse();
+    }
+
+    /* 键盘页和鼠标页共用同一套 HID 服务，profile 必须在 NimBLE host sync
+     * 之前定死。所以跨这两个页面时要先把蓝牙栈拆掉，下一次 start 才会
+     * 按新的 profile 注册服务。页面内部操作不受影响，不会来回重启。 */
+    if (id == TB_BLE_DUCKY || id == TB_BLE_MOUSE) {
+        ble_hid_mode_t want = (id == TB_BLE_MOUSE) ? BLE_HID_MODE_MOUSE
+                                                   : BLE_HID_MODE_KEYBOARD;
+        if (ble_hid_mode() != want) {
+            app_mode_toolkit_radio(false);
+            ble_hid_set_mode(want);
+        }
+    }
 
     /* 先拿到这个页面需要的射频，再建界面：BLE 页面会先把 Wi-Fi 驱动放掉。 */
     bool need_ble = tb_is_ble_page(id);
@@ -2335,6 +2505,7 @@ static void tb_open_tool(tb_screen_id_t id)
     case TB_CAPTURE: tb_build_capture();       break;
     case TB_BLE_SCAN:  tb_build_ble_scan();    break;
     case TB_BLE_JAM:   tb_build_ble_jam();     break;
+    case TB_BLE_MOUSE: tb_build_ble_mouse();   break;
     case TB_BLE_SPOOF: tb_build_ble_spoof();   break;
     case TB_BLE_SKIM:  tb_build_ble_skim();    break;
     case TB_BLE_DUCKY: tb_build_ble_ducky();   break;
@@ -2362,7 +2533,9 @@ static void card_csa_cb(lv_event_t *e)    { LV_UNUSED(e); tb_open_tool(TB_CSA); 
 static void card_cap_cb(lv_event_t *e)    { LV_UNUSED(e); tb_open_tool(TB_CAPTURE); }
 static void card_help_cb(lv_event_t *e)   { LV_UNUSED(e); tb_open_tool(TB_HELP); }
 static void card_ble_scan_cb(lv_event_t *e){ LV_UNUSED(e); tb_open_tool(TB_BLE_SCAN); }
-static void card_ble_jam_cb(lv_event_t *e) { LV_UNUSED(e); tb_open_tool(TB_BLE_JAM); }
+/* BLE JAM 已从菜单下架（换成 BLE MOUSE），入口回调一并删掉。
+ * 页面本身和 div_ble_jam_* 的实现保留，需要时可以再挂回来。 */
+static void card_ble_mouse_cb(lv_event_t *e){ LV_UNUSED(e); tb_open_tool(TB_BLE_MOUSE); }
 static void card_ble_spoof_cb(lv_event_t *e){ LV_UNUSED(e); tb_open_tool(TB_BLE_SPOOF); }
 static void card_ble_skim_cb(lv_event_t *e) { LV_UNUSED(e); tb_open_tool(TB_BLE_SKIM); }
 static void card_ble_ducky_cb(lv_event_t *e){ LV_UNUSED(e); tb_open_tool(TB_BLE_DUCKY); }
@@ -2403,7 +2576,7 @@ static const tb_menu_item_t s_active_items[] = {
     {LV_SYMBOL_EYE_CLOSE, "HIDDEN",    "reveal",  0xD9553A, card_hidden_cb},
     {LV_SYMBOL_REFRESH,   "KARMA",     "mana",    0x14B5A5, card_karma_cb},
     {LV_SYMBOL_ENVELOPE,  "PORTAL",    "phish",   0x1F7BE0, card_portal_cb},
-    {LV_SYMBOL_BLUETOOTH, "BLE JAM",   "20ms",    0xD9B91E, card_ble_jam_cb},
+    {LV_SYMBOL_BLUETOOTH, "BLE MOUSE", "touchpad", 0x7E57C2, card_ble_mouse_cb},
     {LV_SYMBOL_PLUS,      "BLE SPOOF", "apple",   0x9BC43A, card_ble_spoof_cb},
     {LV_SYMBOL_KEYBOARD,  "BLE DUCKY", "HID",     0x2AA79B, card_ble_ducky_cb},
     {LV_SYMBOL_LEFT,      "BACK",      "mode",    0x1F8A80, card_back_cb},
@@ -2696,6 +2869,9 @@ static void tb_timer_cb(lv_timer_t *t)
     case TB_BLE_JAM:
         if (s_atk_status) tb_refresh_ble_jam();
         break;
+    case TB_BLE_MOUSE:
+        if (s_atk_status) tb_refresh_ble_mouse();
+        break;
     case TB_BLE_SPOOF:
         if (s_atk_status) tb_refresh_ble_spoof();
         break;
@@ -2717,6 +2893,7 @@ void toolbox_build(lv_obj_t *return_screen)
     f_small = &lv_font_montserrat_16;
     f_mid = &lv_font_montserrat_18;
     f_big = &lv_font_montserrat_32;
+    f_tiny = &lv_font_montserrat_14;
 
     s_ret = return_screen;
     s_tool = NULL;

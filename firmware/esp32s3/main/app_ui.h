@@ -73,6 +73,24 @@ void ui_app_set_hid_ctrl_armed(bool armed);
 /** 横屏键盘当前是否正显示着（用户可能已经按 X 关掉了）。 */
 bool ui_app_typing_active(void);
 
+/* ── 横屏触摸板（蓝牙鼠标用）── */
+
+typedef struct {
+    void (*move)(int8_t dx, int8_t dy);   /* 相对位移，已按灵敏度缩放 */
+    void (*click)(uint8_t button);        /* 1 = 左键，2 = 右键 */
+    void (*wheel)(int8_t dir);            /* +1 向上，-1 向下 */
+    void (*disc)(void);                   /* 触摸板上的 DISC：真的断开连接 */
+} ui_mouse_cb_t;
+
+/** 打开横屏触摸板。拖动 = 移动，轻点 = 左键单击。 */
+void ui_app_open_mouse(const ui_mouse_cb_t *cb);
+
+/** 关掉触摸板，恢复竖屏。 */
+void ui_app_close_mouse(void);
+
+/** 触摸板当前是否正显示着。 */
+bool ui_app_mouse_active(void);
+
 /** Update a peer RSSI; only refreshes FIND if it is the current target. */
 void ui_app_update_rssi(const char *name, int8_t rssi);
 

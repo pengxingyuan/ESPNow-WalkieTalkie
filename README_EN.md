@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.3.0-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.1-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -36,6 +36,11 @@ Bilibili: **<https://www.bilibili.com/video/BV1f91rzjELf/>**
 > No new tools in this release, only two things: a rebuilt interface, and every
 > "looks fine, actually dead" problem in the passive tools fixed.
 
+**Added in v1.3.1**: a **Bluetooth mouse** - the touchscreen becomes a touchpad
+(drag to move, tap to click, side buttons for clicks and scroll), replacing the
+`BLE JAM` entry that barely did anything. Mouse and keyboard are mutually
+exclusive; switching between them reconnects the link once.
+
 | Change | Detail |
 |---|---|
 | **New interface** | Solid colour bars; **cool tones on the passive tab, warm tones on the active tab**, so it is obvious which buttons transmit |
@@ -46,7 +51,7 @@ Bilibili: **<https://www.bilibili.com/video/BV1f91rzjELf/>**
 | **BLE keyboard fixed** | No more Windows "driver error" / drop-after-a-few-seconds. Pair it and type on the touchscreen, Ctrl included |
 | **Bluetooth clock fixed** | `ESPNow-Clock` had never advertised at all; it shows up in scans now |
 
-Full list: [CHANGELOG.md](CHANGELOG.md) · Release: [v1.3.0](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.3.0)
+Full list: [CHANGELOG.md](CHANGELOG.md) · Release: [v1.3.1](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.3.1)
 
 ## Real hardware vs concept art
 
@@ -115,6 +120,7 @@ built-in `HELP` page on the device.
 | Active | BLE JAM | Bluetooth advertising flood | ⚠️ capped near 2.6% duty cycle on this hardware |
 | Active | BLE SPOOF | Fake Apple / AirTag / Fast Pair adverts | ✅ popups confirmed on iOS |
 | Active | BLE DUCKY | Bluetooth keyboard (type on the touchscreen, Ctrl supported) | ✅ works once paired |
+| Active | **BLE MOUSE** | **Bluetooth mouse** (landscape touchpad: drag, tap, wheel) | ✅ exclusive with the keyboard |
 
 Details: [docs/工具箱手册.md](docs/工具箱手册.md) (Chinese).
 

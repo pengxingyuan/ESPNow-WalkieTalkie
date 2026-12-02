@@ -469,6 +469,192 @@ bool ui_app_typing_active(void)
     return (scr_typing != NULL && lv_scr_act() == scr_typing);
 }
 
+/* ───────────────────────── 横屏触摸板（蓝牙鼠标） ─────────────────────────
+ *
+ * 和输入键盘共用同一套横屏开关（lv_port_disp_set_landscape），所以两者
+ * 不能同时开 —— 调用方负责保证这一点。
+ *
+ * 交互：
+ *   拖动     -> 发相对位移（×2 灵敏度，因为这块屏只有 200px 宽）
+ *   轻点     -> 左键单击（累计位移 ≤ 3px 才算轻点，否则视为拖动）
+ *   左右按钮 -> 完整点击一次
+ *   ▲▼      -> 滚轮
+ */
+
+static lv_obj_t *scr_mouse;
+static lv_obj_t *mouse_pad;
+static ui_mouse_cb_t s_mouse_cb;
+static lv_coord_t s_mouse_acc;   /* 本次按下的累计位移 */
+
+#define MOUSE_PAD_W 196
+#define MOUSE_PAD_H 188
+
+static void mouse_close(void)
+{
+    lv_port_disp_set_landscape(false);
+    lv_port_indev_set_landscape(false);
+    if (s_prev_scr != NULL) lv_scr_load(s_prev_scr);
+}
+
+static void mouse_pad_cb(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+
+    if (code == LV_EVENT_PRESSED) {
+        s_mouse_acc = 0;
+        return;
+    }
+
+    if (code == LV_EVENT_PRESSING) {
+        lv_indev_t *indev = lv_indev_get_act();
+        if (indev == NULL || s_mouse_cb.move == NULL) return;
+
+        lv_point_t v;
+        lv_indev_get_vect(indev, &v);
+        if (v.x == 0 && v.y == 0) return;
+
+        s_mouse_acc += (v.x < 0 ? -v.x : v.x) + (v.y < 0 ? -v.y : v.y);
+
+        int dx = (int)v.x * 2;
+        int dy = (int)v.y * 2;
+        if (dx > 127) dx = 127;
+        if (dx < -127) dx = -127;
+        if (dy > 127) dy = 127;
+        if (dy < -127) dy = -127;
+        s_mouse_cb.move((int8_t)dx, (int8_t)dy);
+        return;
+    }
+
+    if (code == LV_EVENT_RELEASED) {
+        /* 几乎没动 = 轻点 = 左键 */
+        if (s_mouse_acc <= 3 && s_mouse_cb.click != NULL) s_mouse_cb.click(1);
+    }
+}
+
+static void mouse_btn_cb(lv_event_t *e)
+{
+    intptr_t what = (intptr_t)lv_event_get_user_data(e);
+    switch (what) {
+    case 0: if (s_mouse_cb.click) s_mouse_cb.click(1); break;    /* LEFT  */
+    case 1: if (s_mouse_cb.click) s_mouse_cb.click(2); break;    /* RIGHT */
+    case 2: if (s_mouse_cb.wheel) s_mouse_cb.wheel(1);  break;   /* 上滚  */
+    case 3: if (s_mouse_cb.wheel) s_mouse_cb.wheel(-1); break;   /* 下滚  */
+    default: break;
+    }
+}
+
+static void mouse_close_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    mouse_close();
+}
+
+/* DISC：真的断开连接（由调用方实现），不只是把界面收起来 */
+static void mouse_disc_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    if (s_mouse_cb.disc != NULL) s_mouse_cb.disc();
+}
+
+/* 右侧一个方形按钮 */
+static void mouse_btn(lv_obj_t *parent, lv_coord_t y, const char *text,
+                      uint32_t color, intptr_t id)
+{
+    lv_obj_t *b = make_box(parent, 6, y, 100, 40, 10,
+                           lv_color_hex(0x141414), LV_OPA_COVER,
+                           lv_color_hex(color), 2);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(b, 3);
+    lv_obj_t *l = make_label(b, text, lv_color_hex(color), ui_font);
+    lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_add_event_cb(b, mouse_btn_cb, LV_EVENT_CLICKED, (void *)id);
+}
+
+static void build_mouse_screen(void)
+{
+    scr_mouse = lv_obj_create(NULL);
+    lv_obj_set_style_bg_opa(scr_mouse, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(scr_mouse, lv_color_hex(COL_BG), 0);
+    lv_obj_clear_flag(scr_mouse, LV_OBJ_FLAG_SCROLLABLE);
+
+    /* 横屏坐标系 320×240 */
+    lv_obj_t *title = make_label(scr_mouse, "BT MOUSE", lv_color_hex(COL_ACCENT),
+                                 ui_font);
+    lv_obj_set_pos(title, 8, 4);
+
+    /* 和键盘页一样：左边 DISC（真的断开），右边 X（只收起界面） */
+    lv_obj_t *disc = make_box(scr_mouse, 204, 2, 58, 22, 6,
+                              lv_color_hex(0x121212), LV_OPA_COVER,
+                              lv_color_hex(0xFF5A3C), 1);
+    lv_obj_add_flag(disc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(disc, 3);
+    lv_obj_t *dl = make_label(disc, "DISC", lv_color_hex(0xFF5A3C), ui_font);
+    lv_obj_align(dl, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_add_event_cb(disc, mouse_disc_cb, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *x = make_box(scr_mouse, 268, 2, 46, 22, 6,
+                           lv_color_hex(0x121212), LV_OPA_COVER,
+                           lv_color_hex(COL_ACCENT), 1);
+    lv_obj_add_flag(x, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(x, 3);
+    lv_obj_t *xl = make_label(x, "X", lv_color_hex(COL_ACCENT), ui_font);
+    lv_obj_align(xl, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_add_event_cb(x, mouse_close_cb, LV_EVENT_CLICKED, NULL);
+
+    /* 触摸板 */
+    mouse_pad = make_box(scr_mouse, 4, 26, MOUSE_PAD_W, MOUSE_PAD_H, 12,
+                         lv_color_hex(0x101010), LV_OPA_COVER,
+                         lv_color_hex(COL_LINE), 1);
+    lv_obj_add_flag(mouse_pad, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(mouse_pad, LV_OBJ_FLAG_PRESS_LOCK);
+
+    lv_obj_t *pl = make_label(mouse_pad,
+                              "TOUCHPAD\ndrag = move   tap = left click",
+                              lv_color_hex(0x2E2E2E), ui_font);
+    lv_obj_set_style_text_align(pl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(pl, LV_ALIGN_CENTER, 0, 0);
+
+    lv_obj_add_event_cb(mouse_pad, mouse_pad_cb, LV_EVENT_PRESSED,  NULL);
+    lv_obj_add_event_cb(mouse_pad, mouse_pad_cb, LV_EVENT_PRESSING, NULL);
+    lv_obj_add_event_cb(mouse_pad, mouse_pad_cb, LV_EVENT_RELEASED, NULL);
+
+    /* 右侧按键列 */
+    lv_obj_t *col = make_box(scr_mouse, 204, 26, 112, MOUSE_PAD_H, 0,
+                             lv_color_hex(COL_BG), LV_OPA_COVER,
+                             lv_color_hex(COL_BG), 0);
+    mouse_btn(col, 0,   "LEFT",  COL_DANGER, 0);
+    mouse_btn(col, 48,  "RIGHT", COL_WARN,   1);
+    mouse_btn(col, 108, LV_SYMBOL_UP,   COL_ACCENT, 2);
+    mouse_btn(col, 146, LV_SYMBOL_DOWN, COL_ACCENT, 3);
+}
+
+void ui_app_open_mouse(const ui_mouse_cb_t *cb)
+{
+    if (cb == NULL) return;
+
+    s_mouse_cb = *cb;
+    s_prev_scr = lv_scr_act();
+    lv_port_disp_set_landscape(true);
+    lv_port_indev_set_landscape(true);
+
+    if (scr_mouse == NULL) {
+        build_mouse_screen();
+    }
+    lv_scr_load(scr_mouse);
+}
+
+void ui_app_close_mouse(void)
+{
+    if (scr_mouse != NULL && lv_scr_act() == scr_mouse) {
+        mouse_close();
+    }
+}
+
+bool ui_app_mouse_active(void)
+{
+    return (scr_mouse != NULL && lv_scr_act() == scr_mouse);
+}
+
 /* 只在 HID 透传模式下转发按键；其它模式让 LVGL 的默认处理继续往 textarea 写字 */
 static void typing_kb_value_cb(lv_event_t *e)
 {
