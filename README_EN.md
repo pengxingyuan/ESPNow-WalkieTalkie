@@ -17,14 +17,36 @@
 
 ## Demo video
 
-**Main intro (start here)**
+**v1.3 feature walkthrough (latest, start here)**
 
-[![ESP-NOW walkie-talkie + RF toolkit](docs/images/real-duo.jpg)](https://www.bilibili.com/video/BV1sH19zoEpb/)
+[![ESP-NOW walkie-talkie v1.3](docs/images/real-toolkit-passive.jpg)](https://www.bilibili.com/video/BV1f91rzjELf/)
 
-Bilibili: **<https://www.bilibili.com/video/BV1sH19zoEpb/>**
+Bilibili: **<https://www.bilibili.com/video/BV1f91rzjELf/>**
 
-Early first-version field test (21 minutes; two boards, voice, web bridge and FIND):
-**<https://www.bilibili.com/video/BV1da1LzvEGJ/>**
+<details>
+<summary>Earlier videos</summary>
+
+- **v1.2** dual-boot + RF toolkit intro: <https://www.bilibili.com/video/BV1sH19zoEpb/>
+- **v1.1** field test (21 minutes; two boards, voice, web bridge, FIND): <https://www.bilibili.com/video/BV1da1LzvEGJ/>
+
+</details>
+
+## What changed in v1.3
+
+> No new tools in this release, only two things: a rebuilt interface, and every
+> "looks fine, actually dead" problem in the passive tools fixed.
+
+| Change | Detail |
+|---|---|
+| **New interface** | Solid colour bars; **cool tones on the passive tab, warm tones on the active tab**, so it is obvious which buttons transmit |
+| **Rewritten docs** | Every page has a plain-language section, then a `TECHNICAL` one; all description boxes removed |
+| **WPA CAP actually works** | It used to capture nothing (promiscuous mode was never enabled). It captures now |
+| **CLIENTS fixed** | The address check was wrong and dropped most data frames. It finds far more clients and no longer freezes the UI for 3 s |
+| **MONITOR capture upgraded** | The pcap now carries **real timestamps, channel and RSSI**, so Wireshark can analyse it |
+| **BLE keyboard fixed** | No more Windows "driver error" / drop-after-a-few-seconds. Pair it and type on the touchscreen, Ctrl included |
+| **Bluetooth clock fixed** | `ESPNow-Clock` had never advertised at all; it shows up in scans now |
+
+Full list: [CHANGELOG.md](CHANGELOG.md) · Release: [v1.3.0](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.3.0)
 
 ## Real hardware vs concept art
 

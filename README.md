@@ -17,13 +17,36 @@
 
 ## 演示视频
 
-**主介绍视频（推荐先看这个）**
+**v1.3 功能介绍（最新，推荐先看这个）**
 
-[![ESP-NOW 对讲机 + RF 工具箱 介绍](docs/images/real-duo.jpg)](https://www.bilibili.com/video/BV1sH19zoEpb/)
+[![ESP-NOW 对讲机 v1.3 功能介绍](docs/images/real-toolkit-passive.jpg)](https://www.bilibili.com/video/BV1f91rzjELf/)
 
-B 站：**<https://www.bilibili.com/video/BV1sH19zoEpb/>**
+B 站：**<https://www.bilibili.com/video/BV1f91rzjELf/>**
 
-早期第一版实测（21 分钟，双机语音 / 网页 / FIND）：**<https://www.bilibili.com/video/BV1da1LzvEGJ/>**
+<details>
+<summary>往期视频</summary>
+
+- **v1.2** 双系统 + RF 工具箱介绍：<https://www.bilibili.com/video/BV1sH19zoEpb/>
+- **v1.1** 实测（21 分钟，双机语音 / 网页 / FIND）：<https://www.bilibili.com/video/BV1da1LzvEGJ/>
+
+</details>
+
+## v1.3 更新了什么
+
+> 这一版**没有加新工具**，只做了两件事：把界面重做，把被动工具里
+> 「看着能用、实际不工作」的问题全部修掉。
+
+| 变化 | 说明 |
+|---|---|
+| **界面重做** | 菜单改成整块实色横条；**被动页冷色 / 主动页暖色**，扫一眼就知道哪些按钮会发信号 |
+| **说明重写** | 每页拆成「大白话 + `TECHNICAL`」两段，不再甩一屏协议黑话；取消所有说明方框 |
+| **WPA CAP 真正能用** | 原来按下 `START` 一个包都收不到（根本没开混杂模式），现在真的在抓 |
+| **CLIENTS 修好** | 地址判断写错，漏掉绝大部分数据帧；现在找到的客户端明显变多，也不再卡住界面 3 秒 |
+| **MONITOR 抓包升级** | pcap 带**真实时间戳 + 信道 + 信号强度**，Wireshark 打开直接能分析 |
+| **BLE 键盘修好** | 修掉 Windows 报「驱动程序有问题」、连上几秒就掉的问题；配对后直接在触摸屏上打字，支持 Ctrl |
+| **蓝牙对时修好** | `ESPNow-Clock` 之前**从来没广播出去过**，现在能被扫到 |
+
+完整清单：[CHANGELOG.md](CHANGELOG.md) · 发布页：[v1.3.0](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.3.0)
 
 ## 实物与概念图
 

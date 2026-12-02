@@ -85,6 +85,9 @@
   改为手写 AD 结构 + `ble_gap_adv_set_data()`，与 HID 走同一条可靠路径。
 
 ### 文档 / 资源
+- **新增 v1.3 功能介绍视频**：<https://www.bilibili.com/video/BV1f91rzjELf/>，
+  README 顶部换成新视频，旧视频收进「往期视频」折叠区。
+- README 顶部新增 **「v1.3 更新了什么」** 摘要表，把这一版的变化放在第一屏。
 - README 增加三张**工具箱菜单实物照**（PASSIVE 1/1、ACTIVE 1/2、ACTIVE 2/2），
   压缩为 JPEG（单张约 100 KB）。
 - README 工具箱章节重写：说明新配色含义、白话 + 技术双层说明、15 个工具的实测状态。
