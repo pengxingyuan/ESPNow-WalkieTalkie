@@ -18,22 +18,22 @@ flash/
 
 ## 部署
 
-当前部署方式：
-
 ```
-https://flash.pengxingyuan.top/flash/     GitHub Pages，git push 自动更新
-https://pengxingyuan.top/flash/           Cloudflare 302 跳到上面（可选）
-https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/   Pages 默认地址
+本仓库 docs/flash/  --tools/sync_flasher.py-->  pengxingyuan-blog/flash/  --自动-->  pengxingyuan.top/flash/
 ```
 
-迁移到「推送即上线」的完整步骤见 [../DEPLOY.md](../DEPLOY.md)。
+| 地址 | 数据来源 | 更新方式 |
+|---|---|---|
+| `https://pengxingyuan.top/flash/` | `pengxingyuan-blog` 仓库 | `python tools/sync_flasher.py` |
+| `https://pengxingyuan.github.io/ESPNow-WalkieTalkie/flash/` | 本仓库 `docs/` | `git push` |
+
+详细流程见 [../DEPLOY.md](../DEPLOY.md)。
 
 要求：
 
 - HTTPS（Web Serial 的安全上下文要求；`localhost` 也可以）
 - `manifest.json`、`assets/`、`firmware/` 保持相对路径
 - bin 不要设置 `Content-Disposition: attachment`
-- 自定义域名必须是**灰云**（DNS only），橙云代理会让 GitHub 签不出证书
 
 ### Nginx 示例（旧方案，仅作参考）
 
