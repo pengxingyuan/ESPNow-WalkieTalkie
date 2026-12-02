@@ -78,6 +78,14 @@ static void release_radio(void)
     if (net_link_is_running()) {
         net_link_stop();
     }
+
+    /* 离开远程台：先把语音通道切回 ESP-NOW，再放掉 BLE。
+     * 否则对讲机 PTT 还在往 BLE 发，别的手台收不到，Wi-Fi 也抢不到内部 RAM。 */
+    if (s_mode == APP_MODE_ASSIST) {
+        assist_exit();
+        ble_link_stop();
+        ESP_LOGW(TAG, "assist exit (voice->ESP-NOW, BLE released)");
+    }
 }
 
 bool app_mode_toolkit_radio(bool need_ble)

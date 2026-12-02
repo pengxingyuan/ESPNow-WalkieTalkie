@@ -126,6 +126,13 @@ static void send_cmd(uint8_t cmd)
     ble_link_send_frame(frame, sizeof(frame));
 }
 
+static void back_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    if (!input_ready()) return;
+    app_mode_switch_to_launcher();
+}
+
 static void model_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
@@ -136,7 +143,10 @@ static void model_cb(lv_event_t *e)
         lv_label_set_text(s_btn_model, next ? "SMALL" : "BIG");
         lv_obj_set_style_text_color(s_btn_model, lv_color_hex(next ? COL_THINK : COL_TEXT), 0);
     }
-    send_cmd(BLE_CMD_PERSONA);
+    {
+        uint8_t frame[3] = {BLE_FRAME_CMD, BLE_CMD_PERSONA, next};
+        ble_link_send_frame(frame, sizeof(frame));
+    }
 }
 
 static void status_cb(lv_event_t *e)
@@ -246,8 +256,22 @@ void console_ui_build(void)
     lv_obj_clear_flag(s_scr, LV_OBJ_FLAG_SCROLLABLE);
 
     /* 顶部状态栏 */
+    lv_obj_t *back = lv_obj_create(s_scr);
+    lv_obj_remove_style_all(back);
+    lv_obj_set_size(back, 30, 22);
+    lv_obj_set_pos(back, 8, 6);
+    lv_obj_set_style_radius(back, 8, 0);
+    lv_obj_set_style_bg_opa(back, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(back, 1, 0);
+    lv_obj_set_style_border_color(back, lv_color_hex(COL_LINE), 0);
+    lv_obj_clear_flag(back, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *bl = c_label(back, "<", COL_TEXT, f_small);
+    lv_obj_center(bl);
+
     lv_obj_t *title = c_label(s_scr, "CAIBUDIAN", COL_TEXT, f_mid);
-    lv_obj_set_pos(title, 14, 8);
+    lv_obj_set_pos(title, 48, 8);
 
     s_link_pill = lv_obj_create(s_scr);
     lv_obj_remove_style_all(s_link_pill);
