@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.2.0-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -42,6 +42,16 @@ B 站：**<https://www.bilibili.com/video/BV1sH19zoEpb/>**
 | P2P 直连，无需路由器 | 文字 + 语音双向通信 |
 
 > 概念图由 AI 生成（含水印），只用来表达设计意图；功能与外观请以上面的实物照片为准。
+
+**RF 工具箱菜单**（实物拍摄，v1.3 新界面）
+
+| | | |
+|---|---|---|
+| ![被动页](docs/images/real-toolkit-passive.jpg) | ![主动页 1](docs/images/real-toolkit-active1.jpg) | ![主动页 2](docs/images/real-toolkit-active2.jpg) |
+| PASSIVE 1/1 | ACTIVE 1/2 | ACTIVE 2/2 |
+
+被动页用低饱和冷色（灰蓝 / 墨绿 / 靛），主动页用高饱和暖色（红 / 橙 / 琥珀），
+**一眼能看出哪些按钮会发信号**。底部洋红色胶囊是翻页条。
 
 
 ---
@@ -83,16 +93,21 @@ B 站：**<https://www.bilibili.com/video/BV1sH19zoEpb/>**
 
 ## 工具箱
 
-菜单分 **PASSIVE（青色，只收不发）** 和 **ACTIVE（红色 Wi-Fi / 橙色 BLE）** 两大模块，
-每个工具页都能**向下滑动查看原理说明**，设备内也内置了一份 `HELP` 速查页。
+菜单分 **PASSIVE（只收不发）** 和 **ACTIVE（会发射）** 两个标签页，每页 6 项，底部翻页。
+
+配色是有含义的：**被动页低饱和冷色，主动页高饱和暖色** —— 扫一眼就知道哪些按钮会发信号。
+
+每个工具页向下滑动，先是一段**大白话说明**（这东西是干什么的、怎么用、可能出什么问题），
+再往下是标着 `TECHNICAL` 的原版技术说明（协议细节、实测数据）。不想看细节的人滑到
+`TECHNICAL` 就可以停下。设备内另有一份 `HELP` 速查页。
 
 | 模块 | 工具 | 说明 | 状态 |
 |---|---|---|---|
-| 被动 | MONITOR | 抓所有 2.4G 帧并导出 PCAP（Wireshark 可开） | ✅ |
-| 被动 | CLIENTS | 列出某 AP 下的客户端 MAC | ✅ |
-| 被动 | BLE SCAN | 蓝牙设备扫描 | ✅ |
-| 被动 | SKIMMER | 按广播特征找隐藏摄像头 | ✅ |
-| 被动 | WPA CAP | 抓 PMKID / 握手，导出 hashcat 22000 | ✅ |
+| 被动 | MONITOR | 抓所有 2.4G 帧并导出 PCAP（带 radiotap，Wireshark 显示信道和信号） | ✅ |
+| 被动 | CLIENTS | 列出某 AP 下的客户端 MAC（按信号排序，`*` 标出随机 MAC） | ✅ |
+| 被动 | BLE SCAN | 蓝牙设备扫描，可按信号排序；`ACTIVE` 主动询问设备名 | ✅ |
+| 被动 | SKIMMER | 按广播特征找**银行卡侧录器**（HM-10 / JDY / CC2541 等 BLE 串口模块） | ✅ |
+| 被动 | WPA CAP | 抓 PMKID / 握手，导出 hashcat 22000（只取样，不破解） | ✅ |
 | 主动 | **CLONE** | 克隆 AP 身份断连客户端（**最有效的工具**） | ✅ |
 | 主动 | BEACON | 8 个诱饵 SSID 信标洪泛 | ✅ |
 | 主动 | PROBE | 伪造客户端探测请求 | ✅ |
@@ -100,9 +115,9 @@ B 站：**<https://www.bilibili.com/video/BV1sH19zoEpb/>**
 | 主动 | KARMA | 记录探测 + MANA 主动应答 | ✅ |
 | 主动 | PORTAL | 钓鱼门户（DNS 劫持 + 自动弹窗） | ✅ |
 | 主动 | CSA | 信道切换通告 | ❌ 现代设备因 PMF 忽略 |
-| 主动 | BLE JAM | 蓝牙广播轰炸 | 待测 |
-| 主动 | BLE SPOOF | 伪造 Apple / AirTag 广播 | 待测 |
-| 主动 | BLE DUCKY | HID 键盘注入 | ⚠️ 需配对 |
+| 主动 | BLE JAM | 蓝牙广播轰炸 | ⚠️ 本硬件受限于约 2.6% 占空比 |
+| 主动 | BLE SPOOF | 伪造 Apple / AirTag / Fast Pair 广播 | ✅ 实测 iOS 弹窗 |
+| 主动 | BLE DUCKY | 蓝牙键盘（触摸屏直接打字，支持 Ctrl） | ✅ 已配对可打字 |
 
 原理、操作和实测数据：[docs/工具箱手册.md](docs/工具箱手册.md)。
 
@@ -202,7 +217,8 @@ arduino-cli upload -p COMx --fqbn esp8266:esp8266:d1_mini firmware/esp8266/web_c
 | 文档 | 内容 |
 |---|---|
 | [docs/用户手册.md](docs/用户手册.md) | 零基础教程：操作、原理、代码地图、排错、AI 提示词 |
-| [docs/工具箱手册.md](docs/工具箱手册.md) | RF 工具箱 15 个工具的原理、操作、实测结论 |
+| [docs/工具箱手册.md](docs/工具箱手册.md) | RF 工具箱 15 个工具的原理、操作、实测结论（博客版） |
+| [docs/技术手册.md](docs/技术手册.md) | 双系统架构、射频互斥设计、15 个功能详解、逐项测试清单 |
 | [docs/FLASHING.md](docs/FLASHING.md) | 网页烧录 / 命令行 / 从源码构建 / 主站部署 |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | 帧格式、flags/TTL、消息类型、语音编码 |
 | [docs/MESH.md](docs/MESH.md) | 多跳中继、去重、限速 |

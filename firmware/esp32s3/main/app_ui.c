@@ -110,7 +110,15 @@ static lv_obj_t *s_prev_scr;
 static lv_obj_t *settings_name_label;
 static lv_obj_t *own_name_label;
 static char s_my_name[24] = "NODE";
-static int kb_mode; /* 0=message, 1=name */
+static int kb_mode; /* 0=message, 1=name, 2=generic prompt, 3=HID 透传 */
+/* kb_mode==2 时，用户敲回车后把文本交给谁 */
+static void (*s_typing_cb)(const char *text) = NULL;
+/* kb_mode==3 时，每按一个键就交给谁（BLE HID） */
+static void (*s_key_cb)(const char *key) = NULL;
+/* kb_mode==3 时，键盘屏上"断开"按钮按下的动作 */
+static void (*s_disc_cb)(void) = NULL;
+static lv_obj_t *s_typing_kb;
+static lv_obj_t *s_typing_disc;
 
 /* drawing board */
 #define DRAW_TOP        34
@@ -342,15 +350,46 @@ static void typing_close(void)
 
 static void typing_confirm(void)
 {
+    /* HID 透传模式：按键已经实时发出去了，回车不退屏 */
+    if (kb_mode == 3) return;
+
     const char *text = lv_textarea_get_text(typing_ta);
     if (kb_mode == 1) {
         if (text != NULL && text[0] != '\0' && s_cbs.on_name_set != NULL) {
             s_cbs.on_name_set(text);
         }
+    } else if (kb_mode == 2) {
+        if (text != NULL && text[0] != '\0' && s_typing_cb != NULL) {
+            s_typing_cb(text);
+        }
     } else if (text != NULL && text[0] != '\0') {
         send_text_internal(text);
     }
     typing_close();
+}
+
+/** Free-form text prompt. cb is called only when the user enters non-empty text. */
+void ui_app_prompt_text(const char *initial, uint8_t max_len, void (*cb)(const char *text))
+{
+    if (cb == NULL) return;
+
+    s_typing_cb = cb;
+    kb_mode = 2;
+    s_prev_scr = lv_scr_act();
+    lv_port_disp_set_landscape(true);
+    lv_port_indev_set_landscape(true);
+
+    if (scr_typing == NULL) {
+        build_typing_screen();
+    }
+    lv_textarea_set_max_length(typing_ta, max_len);
+    lv_textarea_set_text(typing_ta, (initial != NULL) ? initial : "");
+    lv_keyboard_set_textarea(s_typing_kb, typing_ta);   /* HID 模式下解绑过，这里绑回来 */
+    if (s_typing_disc != NULL) {
+        lv_obj_add_flag(s_typing_disc, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_width(typing_ta, 252);
+    }
+    lv_scr_load(scr_typing);
 }
 
 static void typing_kb_cb(lv_event_t *e)
@@ -369,6 +408,87 @@ static void typing_close_cb(lv_event_t *e)
     typing_close();
 }
 
+/** 打开横屏键盘，每次按键实时交给 cb（BLE HID 透传用）。 */
+void ui_app_open_hid_keys(void (*cb)(const char *key), void (*disc_cb)(void))
+{
+    if (cb == NULL) return;
+
+    s_key_cb = cb;
+    s_disc_cb = disc_cb;
+    kb_mode = 3;
+    s_prev_scr = lv_scr_act();
+    lv_port_disp_set_landscape(true);
+    lv_port_indev_set_landscape(true);
+
+    if (scr_typing == NULL) {
+        build_typing_screen();
+    }
+    lv_textarea_set_max_length(typing_ta, 40);
+    lv_textarea_set_text(typing_ta, "");
+    /* 不绑 textarea：默认处理器会把 "Ctrl"、布局切换键的文字也插进框里。
+     * 回显在 typing_kb_value_cb 里自己做。 */
+    lv_keyboard_set_textarea(s_typing_kb, NULL);
+
+    /* 给"断开"按钮腾地方 */
+    if (s_typing_disc != NULL) {
+        if (s_disc_cb != NULL) {
+            lv_obj_set_width(typing_ta, 196);
+            lv_obj_clear_flag(s_typing_disc, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_set_width(typing_ta, 252);
+            lv_obj_add_flag(s_typing_disc, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
+    lv_scr_load(scr_typing);
+}
+
+static void typing_disc_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    if (s_disc_cb != NULL) s_disc_cb();
+}
+
+void ui_app_set_hid_ctrl_armed(bool armed)
+{
+    if (typing_ta == NULL) return;
+    /* 用输入框边框颜色表示 Ctrl 已按下，下一次按键会带上 Ctrl */
+    lv_obj_set_style_border_color(typing_ta,
+                                  lv_color_hex(armed ? 0xFF5A3C : COL_ACCENT), 0);
+}
+
+void ui_app_close_typing(void)
+{
+    if (scr_typing != NULL && lv_scr_act() == scr_typing) {
+        typing_close();
+    }
+}
+
+bool ui_app_typing_active(void)
+{
+    return (scr_typing != NULL && lv_scr_act() == scr_typing);
+}
+
+/* 只在 HID 透传模式下转发按键；其它模式让 LVGL 的默认处理继续往 textarea 写字 */
+static void typing_kb_value_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    if (kb_mode != 3 || s_key_cb == NULL || s_typing_kb == NULL) return;
+
+    uint16_t id = lv_keyboard_get_selected_btn(s_typing_kb);
+    const char *txt = lv_btnmatrix_get_btn_text(s_typing_kb, id);
+    if (txt == NULL) return;
+
+    /* 自己补回显（textarea 没绑，LVGL 不会替我们写） */
+    if (txt[1] == '\0') {
+        lv_textarea_add_text(typing_ta, txt);
+    } else if (strcmp(txt, LV_SYMBOL_BACKSPACE) == 0) {
+        lv_textarea_del_char(typing_ta);
+    }
+
+    s_key_cb(txt);
+}
+
 static void open_typing(int mode, const char *initial)
 {
     kb_mode = mode;
@@ -381,6 +501,11 @@ static void open_typing(int mode, const char *initial)
     }
     lv_textarea_set_max_length(typing_ta, (mode == 1) ? 23 : 48);
     lv_textarea_set_text(typing_ta, (initial != NULL) ? initial : "");
+    lv_keyboard_set_textarea(s_typing_kb, typing_ta);   /* HID 模式下解绑过，这里绑回来 */
+    if (s_typing_disc != NULL) {
+        lv_obj_add_flag(s_typing_disc, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_width(typing_ta, 252);
+    }
     lv_scr_load(scr_typing);
 }
 
@@ -402,6 +527,66 @@ static void open_keyboard_name_cb(lv_event_t *e)
     open_typing(1, s_my_name);
 }
 
+/* ── 自定义键盘布局：左下角那颗从"收起键盘"换成 Ctrl ──
+ *
+ * LVGL 默认布局左下角是 LV_SYMBOL_KEYBOARD（按下等于取消），这里换成 Ctrl。
+ * lv_keyboard_set_map() 写的是**全局** kb_map[]，所以设一次就持久生效，
+ * 切大小写/符号布局也不会变回去。
+ *
+ * 注意：默认处理器对不认识的键会把文字插进 textarea，所以 HID 模式下
+ * 干脆不绑 textarea（见 ui_app_open_hid_keys），回显由我们自己补。 */
+static const char * const kb_map_lc[] = {
+    "1#", "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", LV_SYMBOL_BACKSPACE, "\n",
+    "ABC", "a", "s", "d", "f", "g", "h", "j", "k", "l", LV_SYMBOL_NEW_LINE, "\n",
+    "_", "-", "z", "x", "c", "v", "b", "n", "m", ".", ",", ":", "\n",
+    "Ctrl", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""
+};
+
+static const char * const kb_map_uc[] = {
+    "1#", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", LV_SYMBOL_BACKSPACE, "\n",
+    "abc", "A", "S", "D", "F", "G", "H", "J", "K", "L", LV_SYMBOL_NEW_LINE, "\n",
+    "_", "-", "Z", "X", "C", "V", "B", "N", "M", ".", ",", ":", "\n",
+    "Ctrl", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""
+};
+
+static const char * const kb_map_sp[] = {
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, "\n",
+    "abc", "+", "&", "/", "*", "=", "%", "!", "?", "#", "<", ">", "\n",
+    "\\", "@", "$", "(", ")", "{", "}", "[", "]", ";", "\"", "'", "\n",
+    "Ctrl", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, LV_SYMBOL_OK, ""
+};
+
+/* 宽度表和默认布局保持一致，按键位置不变 */
+#define LV_KB_BTN_T(w)  (LV_BTNMATRIX_CTRL_CHECKED | (w))
+
+static const lv_btnmatrix_ctrl_t kb_ctrl_lc[] = {
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 5, LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_BTNMATRIX_CTRL_CHECKED | 7,
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 6, LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_BTNMATRIX_CTRL_CHECKED | 7,
+    LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1),
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 2, LV_BTNMATRIX_CTRL_CHECKED | 2, 6, LV_BTNMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BTN_FLAGS | 2
+};
+
+static const lv_btnmatrix_ctrl_t kb_ctrl_uc[] = {
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 5, LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_KB_BTN_T(4), LV_BTNMATRIX_CTRL_CHECKED | 7,
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 6, LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_KB_BTN_T(3), LV_BTNMATRIX_CTRL_CHECKED | 7,
+    LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | LV_KB_BTN_T(1),
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 2, LV_BTNMATRIX_CTRL_CHECKED | 2, 6, LV_BTNMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BTN_FLAGS | 2
+};
+
+static const lv_btnmatrix_ctrl_t kb_ctrl_sp[] = {
+    LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_BTNMATRIX_CTRL_CHECKED | 2,
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 2, LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1),
+    LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1), LV_KB_BTN_T(1),
+    LV_KEYBOARD_CTRL_BTN_FLAGS | 2, LV_BTNMATRIX_CTRL_CHECKED | 2, 6, LV_BTNMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BTN_FLAGS | 2
+};
+
+static void apply_boot_kb_maps(void)
+{
+    lv_keyboard_set_map(s_typing_kb, LV_KEYBOARD_MODE_TEXT_LOWER, kb_map_lc, kb_ctrl_lc);
+    lv_keyboard_set_map(s_typing_kb, LV_KEYBOARD_MODE_TEXT_UPPER, kb_map_uc, kb_ctrl_uc);
+    lv_keyboard_set_map(s_typing_kb, LV_KEYBOARD_MODE_SPECIAL,    kb_map_sp, kb_ctrl_sp);
+}
+
 static void build_typing_screen(void)
 {
     scr_typing = lv_obj_create(NULL);
@@ -420,6 +605,17 @@ static void build_typing_screen(void)
     lv_obj_set_style_bg_color(typing_ta, lv_color_hex(0x121212), 0);
     lv_obj_set_style_border_color(typing_ta, lv_color_hex(COL_ACCENT), 0);
 
+    /* 断开按钮：只在 HID 模式下显示，位置在 X 左边 */
+    s_typing_disc = make_box(scr_typing, 206, 8, 58, 36, 6,
+                             lv_color_hex(0x121212), LV_OPA_COVER,
+                             lv_color_hex(0xFF5A3C), 1);
+    lv_obj_add_flag(s_typing_disc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(s_typing_disc, LV_OBJ_FLAG_HIDDEN);   /* 默认不显示 */
+    lv_obj_t *disc_lab = make_label(s_typing_disc, "DISC",
+                                    lv_color_hex(0xFF5A3C), ui_font);
+    lv_obj_align(disc_lab, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_add_event_cb(s_typing_disc, typing_disc_cb, LV_EVENT_CLICKED, NULL);
+
     lv_obj_t *close_btn = make_box(scr_typing, 272, 8, 40, 36, 6,
                                    lv_color_hex(0x121212), LV_OPA_COVER,
                                    lv_color_hex(COL_ACCENT), 1);
@@ -428,13 +624,16 @@ static void build_typing_screen(void)
     lv_obj_align(close_lab, LV_ALIGN_CENTER, 0, 0);
     lv_obj_add_event_cb(close_btn, typing_close_cb, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *kb = lv_keyboard_create(scr_typing);
-    lv_obj_set_size(kb, 320, 190);
-    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_keyboard_set_textarea(kb, typing_ta);
-    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
-    lv_obj_add_event_cb(kb, typing_kb_cb, LV_EVENT_READY, NULL);
-    lv_obj_add_event_cb(kb, typing_kb_cb, LV_EVENT_CANCEL, NULL);
+    s_typing_kb = lv_keyboard_create(scr_typing);
+    lv_obj_set_size(s_typing_kb, 320, 190);
+    lv_obj_align(s_typing_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_textarea(s_typing_kb, typing_ta);
+    lv_keyboard_set_mode(s_typing_kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    apply_boot_kb_maps();          /* 左下角换成 Ctrl */
+    lv_obj_add_event_cb(s_typing_kb, typing_kb_cb, LV_EVENT_READY, NULL);
+    lv_obj_add_event_cb(s_typing_kb, typing_kb_cb, LV_EVENT_CANCEL, NULL);
+    /* HID 透传模式靠这个拿每一次按键 */
+    lv_obj_add_event_cb(s_typing_kb, typing_kb_value_cb, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
 static lv_obj_t *make_chip(lv_obj_t *parent, lv_coord_t x, lv_coord_t y,

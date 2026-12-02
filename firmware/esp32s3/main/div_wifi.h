@@ -18,7 +18,7 @@ extern "C" {
 
 typedef struct {
     char ssid[33];
-    uint8_t bssid[6];
+    uint8_t bssid[6];   /* 隐藏 AP 的 BSSID（揭示它的那一帧的来源） */
     uint8_t channel;
 } div_hidden_t;
 
@@ -47,11 +47,31 @@ void div_karma_tick(void);
 
 /* ---- captive portal ---- */
 
+/** 当前配置的 AP 名称（存 NVS，没设过就回落到内置默认值）。 */
+const char *div_portal_ssid(void);
+
+/** 改 AP 名称并存进 NVS。长度 1..32 字节；门户正开着会立即改名。 */
+bool div_portal_set_ssid(const char *ssid);
+
+/** 启动门户。ssid 传 NULL/"" 就用 div_portal_ssid() 里存的名称。 */
 bool div_portal_start(const char *ssid);
 void div_portal_stop(void);
 bool div_portal_running(void);
 int div_portal_clients(void);
+/** 所有 HTTP 请求数（含系统探测）。 */
 uint32_t div_portal_hits(void);
+
+/** 一笔被捕获的提交。 */
+typedef struct {
+    char user[40];
+    char pass[40];
+} div_portal_hit_t;
+
+/** 累计提交次数（掉电清零）。 */
+uint32_t div_portal_submits(void);
+
+/** 最近提交的账号密码，最新的在前。返回实际条数（最多 max）。 */
+int div_portal_recent(div_portal_hit_t *out, int max);
 
 /* ---- packet monitor ---- */
 

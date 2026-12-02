@@ -55,6 +55,24 @@ void ui_app_set_peers(const ui_peer_t *peers, int count);
 /** Open the FIND (RSSI locator) page for a peer name (NULL/"" = no target). */
 void ui_app_open_find(const char *name);
 
+/** Free-form text prompt: opens the keyboard and hands the entered text to cb
+ *  (called only for non-empty input). Used e.g. to rename the portal AP. */
+void ui_app_prompt_text(const char *initial, uint8_t max_len, void (*cb)(const char *text));
+
+/** 打开同一个横屏键盘，但每次按键都实时交给 cb（BLE HID 透传用）。
+ *  不确认、不收集文本 —— 用来把这块屏当成蓝牙键盘。
+ *  disc_cb：键盘屏上"断开"按钮的回调（可为 NULL，为 NULL 时不显示该按钮）。 */
+void ui_app_open_hid_keys(void (*cb)(const char *key), void (*disc_cb)(void));
+
+/** 关掉上面的横屏键盘（恢复竖屏）。 */
+void ui_app_close_typing(void);
+
+/** HID 模式下切换 Ctrl 的预备状态：输入框边框变色，提示"下一键带 Ctrl"。 */
+void ui_app_set_hid_ctrl_armed(bool armed);
+
+/** 横屏键盘当前是否正显示着（用户可能已经按 X 关掉了）。 */
+bool ui_app_typing_active(void);
+
 /** Update a peer RSSI; only refreshes FIND if it is the current target. */
 void ui_app_update_rssi(const char *name, int8_t rssi);
 

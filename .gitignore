@@ -51,3 +51,7 @@ diag_*.log
 
 # Local duplicate of hardware/case/
 外壳/
+
+# Local draft copies of docs/技术手册.md (canonical copy lives in docs/)
+ESP32-S3-RF工具箱手册.md
+ESP32-S3-RF工具箱-博客版.md

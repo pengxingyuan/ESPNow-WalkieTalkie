@@ -1,6 +1,96 @@
 # 更新日志
 
-## 未发布（v1.2.0 开发中）
+## v1.3.0 (2026-12-02) — 界面重做 + 被动工具修正
+
+这一版没有加新工具，只做两件事：**把界面重做成参考设计**，**修掉被动工具里"看起来能用、实际不工作"的问题**。
+
+### 界面重做
+- 工具箱菜单改为**整块实色横条 + 白色粗字**（原来是深灰卡片 + 彩色文字，和参考设计相反）。
+  白字在黄、柠这类亮色上对比度不够，用两层错开的 label 模拟文字阴影（LVGL 8 没有文字阴影属性）。
+- 被动页用**低饱和冷色**（灰蓝 / 墨绿 / 靛 / 紫），主动页用**高饱和暖色**（绯红 / 橙 / 琥珀 / 柠），
+  BLE 主动功能用黄 / 青绿，与 Wi-Fi 主动功能区分。
+- 标签页改成胶囊：选中 = 深色染底 + 2px 亮边 + 亮字，未选中 = 近黑底 + 灰边 + 灰字。
+- 翻页条改成洋红胶囊（`NEXT` / `FIRST`）。
+- 实色行按下时压暗一档（`lv_color_darken`），不换色，保持色彩体系。
+- 顺序对齐参考设计：`CLONE / CSA / BEACON / PROBE / HIDDEN / KARMA` 一页，
+  `PORTAL / BLE JAM / BLE SPOOF / BLE DUCKY / BACK` 一页。
+- 删掉旧卡片布局残留的两个死函数（`tb_menu_row`、`tb_card`），编译零警告。
+
+### 说明文字重写
+- **去掉所有说明方框**：底部说明原来是「分隔线 + 灰字」，看着像卡片，现在直接铺在背景上。
+- **去掉 5 个页面中间的说明框**：WPA CAP / BLE JAM / BLE SPOOF / BLE DUCKY 的框整块删除；
+  BEACON/PROBE 的实时读数保留，只是不再套框。
+- 每页说明拆成两段：**上半是大白话**（这东西干什么、怎么用、可能出什么问题），
+  **下半是标着 `TECHNICAL` 的原版技术说明**。用 `LV_SIZE_CONTENT` 的 flex 容器排版，
+  白话写多长都不会压到技术说明。
+- 删掉协议黑话：`BSSID`/`SSID`→「network's ID/name」，`EAPOL`/`PMKID`→「the moment a phone joins」，
+  `radiotap`/`RSSI`→「a file you can open on a PC」。
+- 修正 SKIMMER 的定位错误：README 和固件帮助原来都写成「找隐藏摄像头」，
+  实际代码找的是**银行卡侧录器**（BLE 串口模块）。
+
+### 被动工具修正（20 项）
+- **WPA CAP 完全无效**：`div_crack_start()` 只设了标志位，既不初始化 Wi-Fi、也不开混杂模式，
+  按下 START 一个包都收不到。现在会真正开启监听并锁定信道。
+- **CLIENTS 漏掉大部分数据帧**：原来要求 `addr3 == BSSID`，但 802.11 里 addr3 是远端地址，
+  不是 AP 的 MAC。改为按 `addr1/addr2` 判断，ToDS 和 FromDS 两个方向都能覆盖。
+- **CLIENTS 跨页依赖**：原来必须先去 CLONE 页选 AP。现在本页自带 `SCAN`。
+- **CLIENTS 卡界面**：`vTaskDelay(3s)` 直接跑在 LVGL 任务里，3 秒内屏幕点不动。改到独立任务。
+- **CLIENTS 列表**：按信号排序取最近 6 台（原来按发现顺序），随机 MAC 加 `*` 标记。
+- **MONITOR pcap 时间戳全为 0**：导出后在 Wireshark 里所有帧都是 1970-01-01。
+  现在按帧记录 `esp_timer_get_time()`，以最早帧为基准换算。
+- **MONITOR 丢信道和信号**：链路类型是裸 802.11（DLT 105），跳频采集根本分不清帧来自哪个信道。
+  改为 radiotap（DLT 127），每帧带 channel + RSSI。
+- **MONITOR 把 FCS 当数据**：`sig_len` 含末尾 4 字节校验，原样写入会让 Wireshark 报 malformed。
+- **MONITOR 计数误导**：`cap:` 显示总收到数，但环形缓冲只有 192 帧。改显示 `min(total,192)/192`。
+- **MONITOR 状态残留**：离开页面不调 `div_mon_stop()`，`mon_run` 一直是 true。
+- **BLE SCAN 列表凝固**：`div_ble_scan_results()` 永远从 `dev[0]` 拷，扫描几秒后前 6 个位置被占满，
+  之后更强、更近的设备永远不显示。改为按 RSSI 排序后取前 N。
+- **BLE SCAN 名字缺失**：被动扫描收不到 scan response，名字只在里面的设备全显示成 MAC。
+  新增 `ACTIVE` 模式主动询问。
+- **BLE SCAN 陈旧条目**：新增 `last_ms` 字段和 `dev_sweep()`，30 秒没再出现自动剔除。
+- **BLE SCAN 容量**：`MAX_DEV` 24 → 64，表满时先清扫再丢弃。
+- **SKIMMER 名单混入经典蓝牙**：`HC-05`/`HC-06` 和 `98:D3` OUI 是 BR/EDR 设备，
+  BLE 扫描永远看不到，属于死条目。已移除，只保留真正的 BLE 模块。
+- **HELP 文案**：BLE SCAN 补 `ACTIVE` 说明，WPA CAP 写明「不破解、要拿到 PC 上跑 hashcat」。
+
+### BLE 键盘（DUCKY）
+- **报告引用描述符读不出来**：`ble_gatt_access_ctxt` 里 `chr` 和 `dsc` 是 union 的同一块内存，
+  读描述符时 `ctxt->chr` 指向的是描述符定义、uuid 非 NULL，
+  原来「uuid == NULL 才是描述符」的判断永远不成立，导致 Windows 拿不到 (report id, 类型)，
+  HID 描述符解析失败，报「此设备的驱动程序有问题」并在使用瞬间断开。改为按 `ctxt->op` 判断。
+- **HID 服务注册时机**：原来等按下 START 才 `ble_gatts_add_svcs()`，那时 host 早已 sync，
+  GATT 表锁定，服务根本进不去，`ble_gatts_find_chr()` 必然失败（「输入报告句柄找不到」）。
+  改为在 `ble_time_start()` 里、`nimble_port_freertos_init()` 之前注册。
+- **Windows 拒绝非绑定 HID**：`sm_bonding` 原来是 0，配对完成但拿不到 LTK/IRK，
+  Windows 等几秒后主动断开并标记驱动异常。改为开启绑定 + LTK/IRK 交换 + LE Secure Connections，
+  并打开 `CONFIG_BT_NIMBLE_NVS_PERSIST` 让密钥重启后仍然有效。
+- **绑定状态不一致会死循环**：两端残留密钥对不上时，Windows 会不停「连接→加密失败→重连」。
+  现在加密失败会自动删除该对端的旧密钥，下次走全新配对；已加密的重连不再重复发起配对；
+  打开 `CONFIG_BT_NIMBLE_HANDLE_REPEAT_PAIRING_DELETION` 让重复配对自动顶掉旧绑定。
+- **HID 报告描述符与特征不一致**：描述符里声明了 LED 输出报告，但没提供对应的 Output Report 特征，
+  Windows 按描述符找不到特征就判驱动异常。已从描述符移除 LED 段（代价只是 Caps Lock 灯不亮）。
+- **按下/释放之间没有间隔**：两条通知背靠背发（几十微秒），macOS 键盘状态机偶尔会漏字。中间加 3ms。
+- **键盘界面**：不再自己搭一套，直接复用主界面的横屏键盘（`ui_app_open_hid_keys()`），
+  外观、触摸校准、横屏切换和发消息时完全一致。
+- **键盘入口**：新增 `KEYBOARD` 按钮，任何时候都能打开键盘屏（没连上也能先打开）；
+  配对成功后自动弹出；断开时连续 3 次确认才收起，避免信号抖动导致横竖屏来回抽搐。
+- **键盘上的 Ctrl**：左下角的「收起键盘」符号换成 `Ctrl`，一次性修饰（点一下预备，下一键带上
+  Ctrl，然后自动解除），输入框边框变橙红表示已预备。
+- **键盘上的断开**：`X` 左侧新增 `DISC` 按钮，断链 + 停止广播 + 回竖屏，避免 Windows 立刻自动重连。
+- **新增 `FORGET`**：清空绑定密钥，处理「卡在正在连接」的情况，不影响 Wi-Fi 和门户设置。
+
+### 蓝牙对时
+- **`ESPNow-Clock` 从来没广播出去过**：`ble_gap_adv_set_fields()` 在本版 NimBLE 里有条 `ENOTSUP` 分支，
+  失败时只打了个 `W` 级日志就 return，所以时间服务的广播一直是空的。
+  改为手写 AD 结构 + `ble_gap_adv_set_data()`，与 HID 走同一条可靠路径。
+
+### 文档 / 资源
+- README 增加三张**工具箱菜单实物照**（PASSIVE 1/1、ACTIVE 1/2、ACTIVE 2/2），
+  压缩为 JPEG（单张约 100 KB）。
+- README 工具箱章节重写：说明新配色含义、白话 + 技术双层说明、15 个工具的实测状态。
+- 明确写出 WPA CAP **只取样不破解**，BLE JAM 在本硬件上受限于约 2.6% 占空比。
+
+## v1.2.0 (2026-11-30) — 双系统与 RF 工具箱
 
 ### 双系统
 - 开机动画后进入模式选择：`WALKIE`（对讲机）或 `RF TOOLKIT`（射频工具箱），10 秒不选自动进对讲机；

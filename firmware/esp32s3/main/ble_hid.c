@@ -23,6 +23,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "host/ble_hs.h"
+#include "host/ble_store.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "services/gap/ble_svc_gap.h"
@@ -48,6 +49,14 @@ static const ble_uuid16_t uuid_dsc_ref   = BLE_UUID16_INIT(0x2908);
 
 /* ───────────────────────── report map ───────────────────────── */
 
+/* 标准 Boot Keyboard 报告描述符，**只声明一个输入报告**。
+ *
+ * 原来还声明了一个 1 字节的 LED 输出报告，但没有提供对应的 Output Report
+ * 特征（0x2A4D + Report Reference 类型 0x02）。Windows 的 HID-over-GATT 驱动
+ * 会按描述符逐个去找 Report 特征，对不上就判"此设备的驱动程序有问题"。
+ *
+ * 去掉 LED 输出之后，描述符和特征就一一对应了。代价只是 Caps Lock 指示灯
+ * 不再受主机控制 —— 对一块触屏键盘来说无所谓。 */
 static const uint8_t s_report_map[] = {
     0x05, 0x01,        /* Usage Page (Generic Desktop) */
     0x09, 0x06,        /* Usage (Keyboard) */
@@ -59,19 +68,10 @@ static const uint8_t s_report_map[] = {
     0x25, 0x01,        /*   Logical Maximum (1) */
     0x75, 0x01,        /*   Report Size (1) */
     0x95, 0x08,        /*   Report Count (8) */
-    0x81, 0x02,        /*   Input (Data, Variable, Absolute) - modifiers */
+    0x81, 0x02,        /*   Input (Data, Variable) - 8 个修饰键位 = 1 字节 */
     0x95, 0x01,        /*   Report Count (1) */
     0x75, 0x08,        /*   Report Size (8) */
-    0x81, 0x01,        /*   Input (Constant) - reserved byte */
-    0x95, 0x05,        /*   Report Count (5) */
-    0x75, 0x01,        /*   Report Size (1) */
-    0x05, 0x08,        /*   Usage Page (LEDs) */
-    0x19, 0x01,        /*   Usage Minimum (1) */
-    0x29, 0x05,        /*   Usage Maximum (5) */
-    0x91, 0x02,        /*   Output (Data, Variable, Absolute) - LEDs */
-    0x95, 0x01,        /*   Report Count (1) */
-    0x75, 0x03,        /*   Report Size (3) */
-    0x91, 0x01,        /*   Output (Constant) - padding */
+    0x81, 0x01,        /*   Input (Constant) - 1 字节保留 */
     0x95, 0x06,        /*   Report Count (6) */
     0x75, 0x08,        /*   Report Size (8) */
     0x15, 0x00,        /*   Logical Minimum (0) */
@@ -79,7 +79,7 @@ static const uint8_t s_report_map[] = {
     0x05, 0x07,        /*   Usage Page (Key Codes) */
     0x19, 0x00,        /*   Usage Minimum (0) */
     0x29, 0x65,        /*   Usage Maximum (101) */
-    0x81, 0x00,        /*   Input (Data, Array) - key array */
+    0x81, 0x00,        /*   Input (Data, Array) - 6 字节键码 */
     0xC0,              /* End Collection */
 };
 
@@ -92,6 +92,7 @@ static struct {
     uint16_t conn_handle;
     uint16_t report_handle;
     bool secured;
+    bool has_script;           /* /spiffs/ducky 里有脚本才自动执行 */
     const char *script;
     uint8_t report[8];
     volatile bool typing;
@@ -148,23 +149,30 @@ static const struct ble_gatt_svc_def s_hid_svc[] = {
     {0},
 };
 
-/* Services may only be registered once per boot. */
-static bool s_svcs_registered;
-
 static int hid_access(uint16_t conn_handle, uint16_t attr_handle,
                       struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
     (void)conn_handle;
     (void)arg;
-    const ble_uuid_t *uuid = ctxt->chr ? ctxt->chr->uuid : NULL;
+    (void)attr_handle;
 
+    /* 描述符访问必须用 op 判断，**不能**看 ctxt->chr 是否为 NULL。
+     *
+     * ble_gatt_access_ctxt 里 chr 和 dsc 是 union 的同一块内存：
+     *     union { const struct ble_gatt_chr_def *chr;
+     *             const struct ble_gatt_dsc_def *dsc; };
+     * 读描述符时 ctxt->chr 指向的是**描述符定义**，uuid 非 NULL。
+     * 原来那句 "uuid == NULL 就是描述符" 永远不成立，结果报告引用描述符
+     * (0x2908) 读出来是个 ATT 错误 —— Windows 拿不到 (report id, 类型)，
+     * HID 描述符解析失败，于是报"此设备的驱动程序有问题"，配对后立刻断开。 */
+    if (ctxt->op == BLE_GATT_ACCESS_OP_READ_DSC) {
+        uint8_t ref[2] = {0x00, 0x01};   /* report id = 0, report type = input */
+        return os_mbuf_append(ctxt->om, ref, sizeof(ref)) == 0
+                   ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+
+    const ble_uuid_t *uuid = ctxt->chr ? ctxt->chr->uuid : NULL;
     if (uuid == NULL) {
-        /* descriptor access */
-        if (ctxt->op == BLE_GATT_ACCESS_OP_READ_DSC) {
-            uint8_t ref[2] = {0x00, 0x01};   /* report id 0, type input */
-            return os_mbuf_append(ctxt->om, ref, sizeof(ref)) == 0
-                       ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
-        }
         return BLE_ATT_ERR_UNLIKELY;
     }
 
@@ -255,47 +263,81 @@ static bool send_report(uint8_t mod, uint8_t key)
     if (om == NULL) return false;
     ble_gatts_notify_custom(H.conn_handle, H.report_handle, om);
 
-    /* release */
+    /* 按下和释放之间必须留一点时间。
+     * 原来两条通知背靠背发（几十微秒），macOS 的键盘状态机偶尔会把它们
+     * 合并成一次"按下又立刻松开"之外的状态，表现为漏字。 */
+    H.keys_sent++;
+    vTaskDelay(pdMS_TO_TICKS(3));
+
     memset(H.report, 0, sizeof(H.report));
     struct os_mbuf *om2 = ble_hs_mbuf_from_flat(H.report, sizeof(H.report));
     if (om2 != NULL) {
         ble_gatts_notify_custom(H.conn_handle, H.report_handle, om2);
     }
-    H.keys_sent++;
+    vTaskDelay(pdMS_TO_TICKS(3));
     return true;
+}
+
+/* 把字符翻译成 (修饰键, HID usage)，不发送。
+ * 返回 false 表示这个字符打不出来（非 ASCII、或者键码未知）。 */
+static bool char_to_report(char c, uint8_t *mod, uint8_t *key)
+{
+    uint8_t m = 0;
+    uint8_t k = ascii_to_key(c);
+
+    if (c >= 'A' && c <= 'Z') m = 0x02;
+
+    switch (c) {
+    case '!': m = 0x02; k = 0x1E; break;
+    case '@': m = 0x02; k = 0x1F; break;
+    case '#': m = 0x02; k = 0x20; break;
+    case '$': m = 0x02; k = 0x21; break;
+    case '%': m = 0x02; k = 0x22; break;
+    case '^': m = 0x02; k = 0x23; break;
+    case '&': m = 0x02; k = 0x24; break;
+    case '*': m = 0x02; k = 0x25; break;
+    case '(': m = 0x02; k = 0x26; break;
+    case ')': m = 0x02; k = 0x27; break;
+    case '_': m = 0x02; k = 0x2D; break;
+    case '+': m = 0x02; k = 0x2E; break;
+    case ':': m = 0x02; k = 0x33; break;
+    case '"': m = 0x02; k = 0x34; break;
+    case '<': m = 0x02; k = 0x36; break;
+    case '>': m = 0x02; k = 0x37; break;
+    case '?': m = 0x02; k = 0x38; break;
+    case '~': m = 0x02; k = 0x35; break;
+    default: break;
+    }
+
+    *mod = m;
+    *key = k;
+    return k != 0;
+}
+
+bool ble_hid_type_char_mod(char c, uint8_t extra_mod)
+{
+    uint8_t mod = 0, key = 0;
+    if (!char_to_report(c, &mod, &key)) return false;
+    return send_report((uint8_t)(mod | extra_mod), key);
+}
+
+bool ble_hid_type_char(char c)
+{
+    return ble_hid_type_char_mod(c, 0);
+}
+
+bool ble_hid_send_key(uint8_t mod, uint8_t key)
+{
+    return send_report(mod, key);
 }
 
 static void type_char(char c)
 {
-    uint8_t mod = 0;
-    uint8_t key = ascii_to_key(c);
+    uint8_t mod = 0, key = 0;
 
-    /* shift for symbols and uppercase */
-    if (c >= 'A' && c <= 'Z') mod = 0x02;
-    switch (c) {
-    case '!': mod = 0x02; key = 0x1E; break;
-    case '@': mod = 0x02; key = 0x1F; break;
-    case '#': mod = 0x02; key = 0x20; break;
-    case '$': mod = 0x02; key = 0x21; break;
-    case '%': mod = 0x02; key = 0x22; break;
-    case '^': mod = 0x02; key = 0x23; break;
-    case '&': mod = 0x02; key = 0x24; break;
-    case '*': mod = 0x02; key = 0x25; break;
-    case '(': mod = 0x02; key = 0x26; break;
-    case ')': mod = 0x02; key = 0x27; break;
-    case '_': mod = 0x02; key = 0x2D; break;
-    case '+': mod = 0x02; key = 0x2E; break;
-    case ':': mod = 0x02; key = 0x33; break;
-    case '"': mod = 0x02; key = 0x34; break;
-    case '<': mod = 0x02; key = 0x36; break;
-    case '>': mod = 0x02; key = 0x37; break;
-    case '?': mod = 0x02; key = 0x38; break;
-    case '~': mod = 0x02; key = 0x35; break;
-    default: break;
-    }
+    if (!char_to_report(c, &mod, &key)) return;
 
-    if (key != 0) {
-        send_report(mod, key);
+    if (send_report(mod, key)) {
         vTaskDelay(pdMS_TO_TICKS(KEY_DELAY_MS));
     }
 }
@@ -416,7 +458,12 @@ static int hid_gap_cb(struct ble_gap_event *event, void *arg)
         if (event->connect.status == 0) {
             H.conn_handle = event->connect.conn_handle;
             ESP_LOGI(TAG, "host connected");
-            ble_gap_security_initiate(H.conn_handle);
+            /* 已经加密的重连不要再发起一次 —— 和主机同时发起配对会让
+             * 配对流程互相打断，表现成"连上又断"的循环。 */
+            struct ble_gap_conn_desc cd;
+            if (ble_gap_conn_find(H.conn_handle, &cd) == 0 && !cd.sec_state.encrypted) {
+                ble_gap_security_initiate(H.conn_handle);
+            }
         } else {
             start_advertising_cb();
         }
@@ -430,10 +477,29 @@ static int hid_gap_cb(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_ENC_CHANGE:
         if (event->enc_change.status == 0) {
             H.secured = true;
-            ESP_LOGI(TAG, "paired, running script");
-            if (H.task == NULL && H.report_handle != 0) {
+            ESP_LOGI(TAG, "paired");
+            /* 只有存在脚本文件时才自动执行。
+             * 没有文件就纯当蓝牙键盘用 —— 配对成功不该往对方窗口里乱打一串字。 */
+            if (H.has_script && H.task == NULL && H.report_handle != 0) {
+                ESP_LOGW(TAG, "script found, running ducky");
                 xTaskCreate(ducky_task, "ducky", 4096, NULL, 4, &H.task);
             }
+        } else {
+            /* 加密失败 —— 多半是两边残留的绑定对不上。
+             * 不把这个对端的旧密钥删掉，Windows 就会不停地
+             * "连接 → 加密失败 → 断开 → 重连"，表现成电脑上一直在配对。
+             * 删掉之后下一次连接会走全新配对，自己恢复。 */
+            struct ble_gap_conn_desc desc;
+            if (ble_gap_conn_find(event->enc_change.conn_handle, &desc) == 0) {
+                struct ble_store_key_sec key;
+                memset(&key, 0, sizeof(key));
+                key.peer_addr = desc.peer_id_addr;
+                ble_store_delete_peer_sec(&key);
+                ble_store_delete_our_sec(&key);
+            }
+            H.secured = false;
+            ESP_LOGW(TAG, "encryption failed (status=%d), dropped stale bond",
+                     event->enc_change.status);
         }
         break;
     case BLE_GAP_EVENT_ADV_COMPLETE:
@@ -447,6 +513,20 @@ static int hid_gap_cb(struct ble_gap_event *event, void *arg)
 
 /* ───────────────────────── public API ───────────────────────── */
 
+bool ble_hid_register_svcs(void)
+{
+    if (ble_gatts_count_cfg(s_hid_svc) != 0) {
+        ESP_LOGE(TAG, "HID count_cfg failed");
+        return false;
+    }
+    if (ble_gatts_add_svcs(s_hid_svc) != 0) {
+        ESP_LOGE(TAG, "HID add_svcs failed");
+        return false;
+    }
+    ESP_LOGW(TAG, "HID service registered");
+    return true;
+}
+
 bool ble_hid_start(void)
 {
     if (H.started) return true;
@@ -457,51 +537,70 @@ bool ble_hid_start(void)
 
     ble_time_suspend();
 
-    /* Just Works pairing: enough for Windows/Linux, no PIN entry. */
+    /* Windows 的 BLE HID 要求设备**绑定**（bonding）。
+     *
+     * 原来这里是 sm_bonding=0、密钥分发也是 0 —— 配对过程能走完，但双方
+     * 都拿不到 LTK/IRK。Windows 连上之后发现对面不是绑定设备，等几秒就
+     * 主动断开，并在设备列表里标成"驱动程序错误"。
+     *
+     * 改成：绑定 + 交换 LTK/IRK + 启用 LE Secure Connections。
+     * 配合 sdkconfig 里的 CONFIG_BT_NIMBLE_NVS_PERSIST，密钥重启后还在，
+     * 不用每次重新配对。 */
     ble_hs_cfg.sm_io_cap = BLE_SM_IO_CAP_NO_IO;
-    ble_hs_cfg.sm_bonding = 0;
+    ble_hs_cfg.sm_bonding = 1;
     ble_hs_cfg.sm_mitm = 0;
-    ble_hs_cfg.sm_sc = 0;
-    ble_hs_cfg.sm_our_key_dist = 0;
-    ble_hs_cfg.sm_their_key_dist = 0;
+    ble_hs_cfg.sm_sc = 1;
+    ble_hs_cfg.sm_our_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
+    ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
 
-    if (!s_svcs_registered) {
-        if (ble_gatts_count_cfg(s_hid_svc) != 0) {
-            ESP_LOGE(TAG, "count_cfg failed");
-            return false;
-        }
-        if (ble_gatts_add_svcs(s_hid_svc) != 0) {
-            ESP_LOGE(TAG, "add_svcs failed");
-            return false;
-        }
-        s_svcs_registered = true;
-    }
-
+    /* 服务已经由 ble_time_start() 在 sync 之前注册好了。
+     * 这里只查句柄 —— 原来在这里才 add_svcs，那时 GATT 表已锁定，
+     * 服务压根没进去，所以一直报 "input report handle not found"。 */
     uint16_t val_handle = 0;
     if (ble_gatts_find_chr(&uuid_svc_hid.u, &uuid_chr_input.u, NULL, &val_handle) == 0) {
         H.report_handle = val_handle;
     } else {
-        ESP_LOGW(TAG, "input report handle not found, notify disabled");
+        H.report_handle = 0;
+        ESP_LOGE(TAG, "HID input report not found -- service missing");
     }
 
     ble_svc_gap_device_appearance_set(0x03C1);
     ble_svc_gap_device_name_set("BT Keyboard");
 
+    /* 有脚本文件才启用自动执行；没有就纯键盘 */
+    {
+        const char *spath = H.script ? H.script : HID_DEFAULT_SCRIPT;
+        FILE *sf = fopen(spath, "r");
+        H.has_script = (sf != NULL);
+        if (sf != NULL) fclose(sf);
+        ESP_LOGW(TAG, "script %s: %s", spath, H.has_script ? "present" : "none");
+    }
+
     H.started = true;
     H.conn_handle = 0;
     H.secured = false;
 
-    struct ble_hs_adv_fields fields;
-    memset(&fields, 0, sizeof(fields));
-    fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
-    fields.appearance = 0x03C1;
-    fields.appearance_is_present = 1;
-    const char *name = "BT Keyboard";
-    fields.name = (uint8_t *)name;
-    fields.name_len = (uint8_t)strlen(name);
-    fields.name_is_complete = 1;
-    if (ble_gap_adv_set_fields(&fields) != 0) {
-        ESP_LOGE(TAG, "adv fields failed");
+    /* 广播数据自己拼，不走 ble_gap_adv_set_fields()。
+     *
+     * 那个接口在 NimBLE 里有条 ENOTSUP 分支（BLE_EXT_ADV 开启时整个 legacy
+     * 路径被编译掉，直接 return BLE_HS_ENOTSUP）。它失败时我们只打日志、
+     * 照常去 adv_start —— 结果就是广播起来了但载荷是空的，对端只看到一个
+     * MAC 地址、没有名字，自然搜不到 "BT Keyboard"。
+     *
+     * 手写 31 字节上限内的 AD 结构，用 ble_gap_adv_set_data() 更稳
+     * （工具箱的 spoof 页走的就是这条，实测可用）。 */
+    static const uint8_t s_hid_adv[] = {
+        0x02, 0x01, 0x06,                          /* Flags: 可发现 + 不支持 BR/EDR */
+        0x03, 0x19, 0xC1, 0x03,                    /* Appearance: 0x03C1 HID 键盘 */
+        0x0C, 0x09,                                /* 完整名字，长度 12 */
+        'B', 'T', ' ', 'K', 'e', 'y', 'b', 'o', 'a', 'r', 'd',
+    };
+
+    int arc = ble_gap_adv_set_data(s_hid_adv, sizeof(s_hid_adv));
+    if (arc != 0) {
+        ESP_LOGE(TAG, "adv data rc=%d", arc);
+        H.started = false;
+        return false;
     }
 
     struct ble_gap_adv_params p = {0};
@@ -529,12 +628,22 @@ void ble_hid_stop(void)
 {
     if (!H.started) return;
     H.started = false;
+
+    /* 正在跑的脚本任务也要停掉，否则它会继续往一个已经断开的连接发通知 */
+    if (H.task != NULL) {
+        vTaskDelete(H.task);
+        H.task = NULL;
+    }
+    H.typing = false;
+
     if (ble_gap_adv_active()) ble_gap_adv_stop();
     if (H.conn_handle) {
         ble_gap_terminate(H.conn_handle, BLE_ERR_REM_USER_CONN_TERM);
         H.conn_handle = 0;
     }
     H.secured = false;
+    H.report_handle = 0;
+
     ble_time_resume();
 }
 
@@ -547,6 +656,12 @@ const char *ble_hid_status(void)
     if (H.typing) return "TYPING";
     if (H.conn_handle) return H.secured ? "PAIRED" : "PAIRING";
     return "ADVERTISING";
+}
+
+void ble_hid_clear_bonds(void)
+{
+    int rc = ble_store_clear();
+    ESP_LOGW(TAG, "bonds cleared rc=%d", rc);
 }
 
 int ble_hid_script_count(void)

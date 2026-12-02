@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.2.0-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -65,17 +65,24 @@ tools: 7 purely passive, 8 that transmit. The rule is simple:
 
 ## RF Toolkit
 
-The menu is split into **PASSIVE** (cyan, receive-only) and **ACTIVE** (red for Wi-Fi,
-orange for BLE). Every tool page scrolls to show its own explanation, and there is a built-in
-`HELP` page on the device.
+The menu is split into two tabs, **PASSIVE** (receive-only) and **ACTIVE** (transmits),
+six entries per page with a pager at the bottom.
+
+The colours carry meaning: **the passive page uses desaturated cool tones, the active page uses
+saturated warm tones** - one glance tells you which buttons put a signal in the air.
+
+Every tool page scrolls to two layers of explanation: first a **plain-language** section
+(what it does, how to use it, what can go wrong), then a `TECHNICAL` section with the protocol
+details and measured numbers. Stop at `TECHNICAL` if you do not need the details. There is also a
+built-in `HELP` page on the device.
 
 | Kind | Tool | What it does | Status |
 |---|---|---|---|
-| Passive | MONITOR | Capture all 2.4 GHz frames, export PCAP | ✅ |
-| Passive | CLIENTS | List clients behind one AP | ✅ |
-| Passive | BLE SCAN | Bluetooth device scan | ✅ |
-| Passive | SKIMMER | Find hidden cameras by BLE heuristics | ✅ |
-| Passive | WPA CAP | Grab PMKID / handshake, export hashcat 22000 | ✅ |
+| Passive | MONITOR | Capture all 2.4 GHz frames, export PCAP (radiotap, so Wireshark shows channel + RSSI) | ✅ |
+| Passive | CLIENTS | List clients behind one AP (sorted by signal, `*` marks a randomised MAC) | ✅ |
+| Passive | BLE SCAN | Bluetooth device scan, sorted by signal; `ACTIVE` asks devices for their name | ✅ |
+| Passive | SKIMMER | Find **card skimmers** by BLE heuristics (HM-10 / JDY / CC2541 serial modules) | ✅ |
+| Passive | WPA CAP | Grab PMKID / handshake, export hashcat 22000 (samples only, never cracks) | ✅ |
 | Active | **CLONE** | Clone an AP identity to drop its clients (**strongest tool**) | ✅ |
 | Active | BEACON | 8 decoy SSIDs, beacon flood | ✅ |
 | Active | PROBE | Fake client probe flood | ✅ |
@@ -83,9 +90,9 @@ orange for BLE). Every tool page scrolls to show its own explanation, and there 
 | Active | KARMA | Learn probes, answer them (MANA) | ✅ |
 | Active | PORTAL | Captive portal with DNS hijack | ✅ |
 | Active | CSA | Channel switch announcement | ❌ PMF clients ignore it |
-| Active | BLE JAM | Bluetooth advertising flood | pending |
-| Active | BLE SPOOF | Fake Apple / AirTag adverts | pending |
-| Active | BLE DUCKY | HID keyboard injection | ⚠️ needs pairing |
+| Active | BLE JAM | Bluetooth advertising flood | ⚠️ capped near 2.6% duty cycle on this hardware |
+| Active | BLE SPOOF | Fake Apple / AirTag / Fast Pair adverts | ✅ popups confirmed on iOS |
+| Active | BLE DUCKY | Bluetooth keyboard (type on the touchscreen, Ctrl supported) | ✅ works once paired |
 
 Details: [docs/工具箱手册.md](docs/工具箱手册.md) (Chinese).
 

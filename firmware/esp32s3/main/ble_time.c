@@ -28,6 +28,8 @@
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 
+#include "ble_hid.h"
+
 static const char *TAG = "BLE_TIME";
 
 /* Nordic UART Service UUIDs, 128-bit little-endian byte order. */
@@ -176,22 +178,38 @@ static bool s_adv_suspended;
 
 static void ble_advertise(void)
 {
-    struct ble_hs_adv_fields fields;
     struct ble_gap_adv_params adv_params;
-    const char *name = ble_svc_gap_device_name();
 
     if (s_adv_suspended) return;   /* toolkit owns the advertiser */
-    memset(&fields, 0, sizeof(fields));
-    fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
-    fields.name = (uint8_t *)name;
-    fields.name_len = (uint8_t)strlen(name);
-    fields.name_is_complete = 1;
-    /* Keep legacy advertising under 31 bytes; the custom UUID is discovered
-     * after connecting, so nRF Connect still shows the service. */
 
-    int rc = ble_gap_adv_set_fields(&fields);
+    /* 广播数据自己拼，不用 ble_gap_adv_set_fields()。
+     *
+     * 那个接口在本版 NimBLE 里是这么实现的：
+     *   #if NIMBLE_BLE_ADVERTISE && !MYNEWT_VAL(BLE_EXT_ADV)
+     *       ...正常写字段...
+     *   #else
+     *       return BLE_HS_ENOTSUP;
+     *   #endif
+     * 只要那个条件不成立就直接返回 8(ENOTSUP)，原来这里打个日志就 return，
+     * 于是时间服务的广播从来没真正发出去过。改成手写 AD 结构 +
+     * ble_gap_adv_set_data()，和 ble_hid.c 走同一条可靠路径。 */
+    uint8_t adv[31];
+    int n = 0;
+
+    adv[n++] = 0x02; adv[n++] = 0x01; adv[n++] = 0x06;   /* Flags: 可发现 + 无 BR/EDR */
+
+    const char *name = ble_svc_gap_device_name();
+    size_t nl = (name != NULL) ? strlen(name) : 0;
+    if (nl > 26) nl = 26;                                 /* 31 - 3(flags) - 2(AD 头) */
+
+    adv[n++] = (uint8_t)(nl + 1);                         /* AD 长度 */
+    adv[n++] = 0x09;                                      /* Complete Local Name */
+    memcpy(adv + n, name, nl);
+    n += (int)nl;
+
+    int rc = ble_gap_adv_set_data(adv, n);
     if (rc != 0) {
-        ESP_LOGW(TAG, "adv set fields rc=%d", rc);
+        ESP_LOGW(TAG, "adv data rc=%d", rc);
         return;
     }
 
@@ -334,6 +352,11 @@ bool ble_time_start(void)
         nimble_port_deinit();
         return false;
     }
+
+    /* HID 键盘服务必须在这里注册 —— 此刻 host 还没 sync，GATT 表可写。
+     * 等 sync 之后再 add_svcs 是无效的（ble_gatts_mutable() 会拒绝），
+     * 服务进不去，查句柄必然失败。 */
+    ble_hid_register_svcs();
 
     nimble_port_freertos_init(ble_host_task);
     s_adv_suspended = false;

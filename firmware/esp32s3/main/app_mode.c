@@ -10,6 +10,7 @@
 #include "nvs.h"
 
 #include "app_ui.h"
+#include "ble_hid.h"
 #include "ble_time.h"
 #include "div_atk.h"
 #include "div_ble.h"
@@ -97,6 +98,9 @@ bool app_mode_toolkit_radio(bool need_ble)
 
     /* 切回 Wi-Fi 侧 */
     if (ble_time_is_up()) {
+        /* 先让 HID 把自己的状态复位（s_svcs_registered / started），
+         * 否则 host 拆掉重建之后它还以为服务已注册，第二次进来就是个死键盘。 */
+        ble_hid_stop();
         div_ble_stop_all();
         ble_time_stop();
     }
