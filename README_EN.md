@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.3.1-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -15,9 +15,28 @@
 
 > The image above is a render, not a product photo. See [docs/PHOTOS.md](docs/PHOTOS.md) for the real-photo shot list.
 
+## What's new in v1.4: the CAIBUDIAN remote console
+
+> The handset can now act as a remote console for the local model on your PC:
+> connect over BLE, hold PTT to talk, and the PC transcribes, answers, and sends
+> voice/text back to the screen. It still works as a normal walkie-talkie
+> without the PC.
+
+<img src="docs/images/v1.4.0.jpg" width="420" alt="CAIBUDIAN remote console">
+
+| Change | Detail |
+|---|---|
+| **CAIBUDIAN mode** | New launcher entry; BLE name `CAIBUDIAN-AI`; the Wi-Fi driver is released before BLE starts |
+| **Siri-style UI** | Status orb + CJK font; READY / listening / thinking / playing |
+| **Four buttons** | `BIG/SMALL` persona (synced to the PC), `STAT`, `CALL`, `PAUSE` |
+| **Back key** | `<` returns to the launcher without unplugging |
+| **Walkie restored** | Leaving the remote console switches voice back to ESP-NOW and releases BLE, so other handsets receive again |
+
+Full list: [CHANGELOG.md](CHANGELOG.md) · Release: [v1.4.0](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.4.0)
+
 ## Demo video
 
-**v1.3 feature walkthrough (latest, start here)**
+**v1.3 feature walkthrough (toolkit / walkie-talkie)**
 
 [![ESP-NOW walkie-talkie v1.3](docs/images/real-toolkit-passive.jpg)](https://www.bilibili.com/video/BV1f91rzjELf/)
 

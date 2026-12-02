@@ -1,0 +1,3 @@
+# v1.4.0 SHA-256
+ee4652233f832944cf8d3d4a248ac8838c5c0773b9bd98b9cab0f8941a89dcfb  walkie-talkie-esp32s3-v1.4.0-merged.bin
+03ed7762c94f0fdd69f190b1ff56dc1fb376b060142fa0acf2ce425d2b048009  esp8266-web_chat-v1.1.0.bin

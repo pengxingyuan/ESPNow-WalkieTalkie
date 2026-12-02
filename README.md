@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-39ff14.svg)](LICENSE)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-5.5.x-ffa500.svg)](https://docs.espressif.com/projects/esp-idf/)
 [![Hardware](https://img.shields.io/badge/hardware-ESP32--S3-39ff14.svg)](docs/HARDWARE.md)
-[![Version](https://img.shields.io/badge/version-1.3.1-ffa500.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.4.0-ffa500.svg)](CHANGELOG.md)
 
 ![ESP-NOW Walkie-Talkie](docs/images/hero.png)
 
@@ -15,9 +15,26 @@
 
 > 上图是渲染图，不是实物照片。真实照片的拍摄清单见 [docs/PHOTOS.md](docs/PHOTOS.md)。
 
+## v1.4 更新了什么：CAIBUDIAN 远程台
+
+> 手台现在能当电脑上本地大模型的「远程台」：BLE 连上悬浮球，按住 PTT 说话，
+> 电脑转写、模型回答，语音和文字再回到手台屏幕。不装电脑端也能当普通对讲机。
+
+<img src="docs/images/v1.4.0.jpg" width="420" alt="CAIBUDIAN 远程台实物">
+
+| 变化 | 说明 |
+|---|---|
+| **CAIBUDIAN 模式** | 启动器新增入口；BLE 设备名 `CAIBUDIAN-AI`；进模式前释放 Wi-Fi，把内部 RAM 让给 BLE |
+| **Siri 风格界面** | 状态球 + 中文字库；READY / 正在聆听 / 正在思考 / 播放 |
+| **四个按钮** | `BIG/SMALL` 切人格（同步给电脑）、`STAT` 状态、`CALL` 召唤、`PAUSE` 暂停模型 |
+| **返回键** | 左上 `<` 回启动器，不拔电就能切回对讲机 |
+| **修掉切回没声** | 离开远程台时语音切回 ESP-NOW、释放 BLE，别的手台能收到 |
+
+完整清单：[CHANGELOG.md](CHANGELOG.md) · 发布页：[v1.4.0](https://github.com/pengxingyuan/ESPNow-WalkieTalkie/releases/tag/v1.4.0)
+
 ## 演示视频
 
-**v1.3 功能介绍（最新，推荐先看这个）**
+**v1.3 功能介绍（工具箱 / 对讲机）**
 
 [![ESP-NOW 对讲机 v1.3 功能介绍](docs/images/real-toolkit-passive.jpg)](https://www.bilibili.com/video/BV1f91rzjELf/)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create the v1.1.0 GitHub release and upload firmware assets.
+"""Create the v1.4.0 GitHub release and upload firmware assets.
 
 Requires GH_TOKEN in the environment. This script is intentionally not part of
 the firmware build; it is a one-shot release helper and contains no secrets.
@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TAG = "v1.1.0"
+TAG = "v1.4.0"
 REPO = "pengxingyuan/ESPNow-WalkieTalkie"
 TOKEN = os.environ.get("GH_TOKEN", "")
 if not TOKEN:
@@ -41,7 +41,7 @@ def main() -> None:
     payload = json.dumps(
         {
             "tag_name": TAG,
-            "name": "v1.1.0 — Open Source Edition",
+            "name": "v1.4.0 — CAIBUDIAN 远程台",
             "body": notes,
             "draft": False,
             "prerelease": False,
@@ -51,7 +51,7 @@ def main() -> None:
     print(f"release created: id={rel['id']} url={rel['html_url']}")
 
     for name in (
-        "walkie-talkie-esp32s3-v1.1.0-merged.bin",
+        "walkie-talkie-esp32s3-v1.4.0-merged.bin",
         "esp8266-web_chat-v1.1.0.bin",
     ):
         path = ROOT / "release" / TAG / name

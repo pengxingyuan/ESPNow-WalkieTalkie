@@ -487,7 +487,7 @@
   <main id="main">
     <section class="wrap hero">
       <div>
-        <p class="eyebrow">ESP-NOW WALKIE-TALKIE · v1.3.1</p>
+        <p class="eyebrow">ESP-NOW WALKIE-TALKIE · v1.4.0</p>
         <h1>网页烧录</h1>
         <p class="lede">ESP32-S3 对讲机 · 用 <strong>Chrome / Edge</strong> 连 USB，一键写入完整固件。不用装 ESP-IDF。</p>
 
@@ -537,11 +537,11 @@
 
       <div class="files">
         <article class="file-card">
-          <p class="file-kicker">ESP32-S3 · 1.8 MB</p>
+          <p class="file-kicker">ESP32-S3 · 2.3 MB</p>
           <h3>完整镜像</h3>
           <p>含 bootloader、分区表和应用，写入地址 0x0。</p>
-          <a class="file-action" href="firmware/walkie-talkie-esp32s3-v1.3.1-merged.bin" download>
-            下载 .bin <span>1,811,328 B ↓</span>
+          <a class="file-action" href="firmware/walkie-talkie-esp32s3-v1.4.0-merged.bin" download>
+            下载 .bin <span>2,364,080 B ↓</span>
           </a>
         </article>
 
@@ -561,7 +561,7 @@
           <div class="details-body">
             <pre><code># ESP32-S3：完整镜像写到 0x0
 esptool.py --chip esp32s3 --port COMx --baud 460800 \
-  write_flash 0x0 walkie-talkie-esp32s3-v1.3.1-merged.bin
+  write_flash 0x0 walkie-talkie-esp32s3-v1.4.0-merged.bin
 
 # ESP8266：可选网页节点
 esptool.py --chip esp8266 --port COMx --baud 460800 \
@@ -569,7 +569,7 @@ esptool.py --chip esp8266 --port COMx --baud 460800 \
             <p class="note">烧录会覆盖原有固件和 NVS。只适用于 16MB Flash 的 ESP32-S3；不要刷 5V 逻辑或非 S3 板。</p>
             <p class="fine">
               SHA-256<br>
-              <code>9b184a2375f8f2f50c509321949f8e772e63d6e2c9bbe6a54bc03eb5b95ed5a3</code> · S3<br>
+              <code>ee4652233f832944cf8d3d4a248ac8838c5c0773b9bd98b9cab0f8941a89dcfb</code> · S3<br>
               <code>03ed7762c94f0fdd69f190b1ff56dc1fb376b060142fa0acf2ce425d2b048009</code> · 8266
             </p>
           </div>
